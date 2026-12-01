@@ -50,7 +50,7 @@ export default {
         );
       }
 
-      const model = "gemini-3.8-flash";
+      const model = "gemini-3.5-flash-lite";
 
       try {
         const upstream = await fetch(
