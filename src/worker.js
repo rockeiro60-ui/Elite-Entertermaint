@@ -735,6 +735,63 @@ async function updateAdminLeadershipProfile(request, env, userId) {
   return send({ ok: true, profile });
 }
 
+
+async function ensureSpotifyMetricsTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS spotify_metrics (
+      id TEXT PRIMARY KEY, artist_id TEXT NOT NULL, metric_date TEXT NOT NULL,
+      monthly_listeners INTEGER, followers INTEGER, streams_28d INTEGER,
+      listeners_28d INTEGER, saves_28d INTEGER, playlist_adds_28d INTEGER,
+      source TEXT NOT NULL DEFAULT 'Spotify for Artists', notes TEXT NOT NULL DEFAULT '',
+      created_by TEXT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE,
+      FOREIGN KEY (created_by) REFERENCES users(id)
+    )
+  `).run();
+}
+
+async function listSpotifyMetrics(request, env, artistId) {
+  await requireAdmin(request, env);
+  await ensureSpotifyMetricsTable(env);
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const result = await env.DB.prepare(
+    "SELECT id, artist_id, metric_date, monthly_listeners, followers, streams_28d, listeners_28d, saves_28d, playlist_adds_28d, source, notes, created_at FROM spotify_metrics WHERE artist_id = ? ORDER BY metric_date DESC, created_at DESC LIMIT 24"
+  ).bind(artistId).all();
+  return send({ metrics: result.results || [] });
+}
+
+async function createSpotifyMetrics(request, env, artistId) {
+  checkOrigin(request);
+  const user = await requireAdmin(request, env);
+  await ensureSpotifyMetricsTable(env);
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const body = await readBody(request);
+  const metricDate = String(body.metric_date || "").trim();
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(metricDate)) throw new AppError("Informe a data de referência.");
+  const metricFields = ["monthly_listeners","followers","streams_28d","listeners_28d","saves_28d","playlist_adds_28d"];
+  const values = {};
+  let hasMetric = false;
+  for (const field of metricFields) {
+    const raw = body[field];
+    if (raw === "" || raw === null || raw === undefined) { values[field] = null; continue; }
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < 0 || value > 1000000000000) throw new AppError("Informe números inteiros válidos para os indicadores.");
+    values[field] = value;
+    hasMetric = true;
+  }
+  if (!hasMetric) throw new AppError("Informe pelo menos um indicador.");
+  const source = String(body.source || "Spotify for Artists").trim().slice(0,120);
+  const notes = String(body.notes || "").trim();
+  if (notes.length > 2000) throw new AppError("As observações podem ter até 2.000 caracteres.");
+  const id = crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO spotify_metrics (id, artist_id, metric_date, monthly_listeners, followers, streams_28d, listeners_28d, saves_28d, playlist_adds_28d, source, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(id, artistId, metricDate, values.monthly_listeners, values.followers, values.streams_28d, values.listeners_28d, values.saves_28d, values.playlist_adds_28d, source || "Spotify for Artists", notes, user.id).run();
+  return send({ ok: true, id });
+}
+
 async function getAdminArtistProfile(request, env, artistId) {
   await requireAdmin(request, env);
   await ensureArtistProfilesTable(env);
@@ -1927,6 +1984,14 @@ export default {
         const userId = decodeURIComponent(adminLeadershipProfileMatch[1]);
         if (method === "GET") return await getAdminLeadershipProfile(request, env, userId);
         if (method === "PUT") return await updateAdminLeadershipProfile(request, env, userId);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      const adminSpotifyMetricsMatch = path.match(/^\\/api\\/admin\\/artists\\/([^/]+)\\/spotify-metrics$/);
+      if (adminSpotifyMetricsMatch) {
+        const artistId = decodeURIComponent(adminSpotifyMetricsMatch[1]);
+        if (method === "GET") return await listSpotifyMetrics(request, env, artistId);
+        if (method === "POST") return await createSpotifyMetrics(request, env, artistId);
         throw new AppError("Método não permitido.", 405);
       }
 
