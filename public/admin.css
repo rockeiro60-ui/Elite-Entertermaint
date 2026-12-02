@@ -140,3 +140,6 @@
 .career-item-actions select{min-width:145px;font-size:12px}
 .career-item-actions button{border:1px solid #593438;background:transparent;color:#ff9696;border-radius:7px;padding:9px 11px;cursor:pointer}
 @media(max-width:650px){.career-form-grid{grid-template-columns:1fr}.career-item{align-items:stretch;flex-direction:column}.career-item-actions{width:100%;flex-wrap:wrap}.career-item-actions select{flex:1}}
+
+/* Career plan inline editing */
+.career-edit-form{grid-column:1/-1;width:100%;display:grid;gap:10px;padding:16px;margin-top:12px;border-top:1px solid #453034}.career-edit-form[hidden]{display:none}.career-edit-form label{display:grid;gap:6px;color:#c8c0b7;font-size:12px}.career-edit-form input,.career-edit-form select,.career-edit-form textarea{width:100%;padding:10px 11px;border:1px solid #39332d;border-radius:7px;background:#090909;color:#f4f1ec;font:inherit}.career-edit-form textarea{resize:vertical}.career-item{flex-wrap:wrap}
