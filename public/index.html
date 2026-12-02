@@ -226,10 +226,17 @@
       <div class="panel">
         <div class="eyebrow orange">CLOUD WORKSPACE</div>
         <h2>Projetos e histórico</h2>
-        <p class="muted">O salvamento permanente na nuvem depende da criação e conexão do banco D1. Até lá, esta versão não promete persistência entre dispositivos.</p>
-        <input id="projectName" placeholder="Nome do projeto">
-        <textarea id="projectNotes" rows="4" placeholder="Anotações do projeto"></textarea>
-        <button class="primary" id="saveProject">Salvar rascunho neste navegador</button>
+        <p class="muted">Os projetos são salvos na nuvem e vinculados ao artista da conta. Cada artista acessa somente os próprios registros.</p>
+        <div id="projectArtistWrap" class="admin-only" hidden>
+          <label for="projectArtist">Artista</label>
+          <select id="projectArtist"><option value="">Selecione o artista</option></select>
+        </div>
+        <label for="projectName">Nome do projeto</label>
+        <input id="projectName" maxlength="160" placeholder="Nome do projeto">
+        <label for="projectNotes">Anotações</label>
+        <textarea id="projectNotes" rows="4" maxlength="12000" placeholder="Anotações do projeto"></textarea>
+        <button class="primary" id="saveProject">Salvar projeto na nuvem</button>
+        <p id="projectStatus" class="muted" role="status"></p>
         <div id="projectList"></div>
       </div>
     </section>
