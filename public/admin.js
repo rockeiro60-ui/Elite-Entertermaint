@@ -10,10 +10,25 @@
     return data;
   };
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const departmentGrid = document.getElementById("departmentAgentGrid");
+  const departmentStatus = document.getElementById("departmentAgentStatus");
+  async function loadDepartmentAgents() {
+    if (!departmentGrid || document.body.dataset.role !== "admin") return;
+    try {
+      const result = await request("/api/admin/departments");
+      departmentGrid.innerHTML = result.departments.map(dept => '<article class="department-agent-card"><div class="department-agent-top"><span class="department-agent-mark">✦</span><span class="department-agent-state">IA especializada · base definida</span></div><h4>' + escapeHtml(dept.name) + '</h4><b>' + escapeHtml(dept.role) + '</b><p>' + escapeHtml(dept.description) + '</p><small><strong>Limite de atuação:</strong> ' + escapeHtml(dept.scope) + '</small></article>').join("");
+      departmentStatus.textContent = result.departments.length + " departamentos configurados. A conexão individual das IAs e o fluxo de aprovação serão ativados nas próximas etapas.";
+    } catch (error) {
+      departmentStatus.textContent = error.message;
+      departmentGrid.innerHTML = '<p class="muted">Não foi possível carregar os departamentos.</p>';
+    }
+  }
+
   async function load() {
     if (document.body.dataset.role !== "admin") return;
     try {
       const data = await request("/api/admin/dashboard");
+      await loadDepartmentAgents();
       leadershipSelect.innerHTML = '<option value="">Selecione uma pessoa cadastrada</option>' + data.users.map(u => '<option value="' + escapeHtml(u.id) + '">' + escapeHtml(u.name) + ' · ' + escapeHtml(u.role === "admin" ? "Administrador" : u.role === "team" ? "Equipe" : "Artista") + '</option>').join("");
       const select = document.getElementById("managedArtist");
       const selected = select.value;
