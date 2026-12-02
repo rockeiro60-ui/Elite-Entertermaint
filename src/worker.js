@@ -677,6 +677,108 @@ async function getAdminDepartments(request, env) {
   return send({ departments: DEPARTMENT_AGENTS });
 }
 
+async function ensureDepartmentChatTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS department_chat_messages (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      department_id TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+      content TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `).run();
+  await env.DB.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_department_chat_user_dept
+    ON department_chat_messages(user_id, department_id, created_at)
+  `).run();
+}
+
+async function departmentChat(request, env, departmentId) {
+  checkOrigin(request);
+  const user = await requireAdmin(request, env);
+  const department = DEPARTMENT_AGENTS.find(item => item.id === departmentId);
+  if (!department) throw new AppError("Departamento não encontrado.", 404);
+  await ensureDepartmentChatTable(env);
+
+  if (request.method === "GET") {
+    const result = await env.DB.prepare(`
+      SELECT id, role, content, created_at
+      FROM department_chat_messages
+      WHERE user_id = ? AND department_id = ?
+      ORDER BY created_at DESC, id DESC
+      LIMIT 40
+    `).bind(user.id, departmentId).all();
+    return send({ department: { id: department.id, name: department.name }, messages: (result.results || []).reverse() });
+  }
+
+  if (request.method !== "POST") throw new AppError("Método não permitido.", 405);
+  if (!env.GEMINI_API_KEY) throw new AppError("Serviço de IA não configurado.", 503);
+  const body = await readBody(request);
+  const prompt = String(body.prompt || "").trim();
+  if (!prompt) throw new AppError("Escreva uma mensagem antes de enviar.");
+  if (prompt.length > CONFIG.maxPromptSize) throw new AppError("O texto enviado é muito longo.", 413);
+
+  const previous = await env.DB.prepare(`
+    SELECT role, content FROM department_chat_messages
+    WHERE user_id = ? AND department_id = ?
+    ORDER BY created_at DESC, id DESC LIMIT 12
+  `).bind(user.id, departmentId).all();
+  const transcript = (previous.results || []).reverse()
+    .map(item => (item.role === "user" ? "USUÁRIO" : "IA") + ": " + item.content)
+    .join("\n\n");
+  const input = (transcript ? "HISTÓRICO DESTA CONVERSA:\n" + transcript + "\n\n" : "") + "USUÁRIO: " + prompt;
+
+  let upstream;
+  try {
+    upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "gemini-3.5-flash-lite",
+        store: false,
+        system_instruction: `Você é a IA do departamento ${department.name} da ELITE Entertainment. ${department.instruction}
+
+REGRAS OBRIGATÓRIAS:
+- Responda sempre em português brasileiro.
+- Trabalhe somente dentro do escopo deste departamento.
+- Prepare análises, ideias, planos e propostas; nunca declare uma decisão aprovada.
+- Não execute ações externas, não publique, não envie mensagens, não contrate, não pague e não assuma compromissos.
+- Quando recomendar uma ação, identifique-a como proposta sujeita à aprovação dos fundadores.
+- Não invente dados da ELITE. Se faltarem informações, pergunte ou sinalize a lacuna.
+- Esta conversa é isolada: não presuma acesso a conversas, memórias ou dados de outros departamentos ou de artistas, a menos que o usuário os forneça aqui.`,
+        input
+      }),
+      signal: AbortSignal.timeout(30000)
+    });
+  } catch (error) {
+    console.error("Falha de conexão com IA de departamento:", error);
+    throw new AppError("Não foi possível conectar à IA. Tente novamente.", 502);
+  }
+
+  const data = await upstream.json().catch(() => null);
+  if (!upstream.ok) {
+    console.error("Erro Gemini em departamento:", upstream.status);
+    if (upstream.status === 429) throw new AppError("A cota gratuita da IA está temporariamente esgotada ou ocupada. Aguarde e tente novamente.", 429);
+    throw new AppError("A IA deste departamento não conseguiu processar a solicitação.", 502);
+  }
+  const answer = (data?.steps || [])
+    .filter(step => step.type === "model_output")
+    .flatMap(step => step.content || [])
+    .filter(part => part.type === "text")
+    .map(part => part.text)
+    .join("\n").trim();
+  if (!answer) throw new AppError("A IA não retornou texto.", 502);
+
+  const now = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO department_chat_messages (id, user_id, department_id, role, content) VALUES (?, ?, ?, 'user', ?)").bind(now, user.id, departmentId, prompt),
+    env.DB.prepare("INSERT INTO department_chat_messages (id, user_id, department_id, role, content) VALUES (?, ?, ?, 'assistant', ?)").bind(crypto.randomUUID(), user.id, departmentId, answer)
+  ]);
+  return send({ answer, department: { id: department.id, name: department.name }, model: "gemini-3.5-flash-lite" });
+}
+
 async function adminDashboard(request, env) {
   await requireAdmin(request, env);
   const [artists, users] = await Promise.all([
@@ -1435,6 +1537,11 @@ export default {
         return await logout(request, env);
       }
 
+
+      const departmentChatMatch = path.match(/^\/api\/departments\/([^/]+)\/chat$/);
+      if (departmentChatMatch) {
+        return await departmentChat(request, env, decodeURIComponent(departmentChatMatch[1]));
+      }
 
       if (path === "/api/admin/departments") {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
