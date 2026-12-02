@@ -9,5 +9,5 @@
 .admin-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid #302a24}
 .admin-row:last-child{border-bottom:0}
 .admin-row small{display:block;color:#9d958c;font-size:11px;margin-top:4px}
-.admin-role{font-size:11px;color:#e7a06e;border:1px solid #59402f;border-radius:20px;padding:4px 9px;white-space:nowrap}
+.admin-role{font-size:11px;color:#ff7777;border:1px solid #6b3030;border-radius:20px;padding:4px 9px;white-space:nowrap}
 @media(max-width:760px){.admin-grid{grid-template-columns:1fr}.admin-row{align-items:flex-start;flex-wrap:wrap}}
