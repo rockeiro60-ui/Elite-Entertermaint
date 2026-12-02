@@ -574,7 +574,7 @@ async function updateOwnAccount(request, env) {
 
   if (emailChanged && (
     newEmail.length > 254 ||
-    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(newEmail)
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)
   )) {
     throw new AppError("Informe um novo e-mail válido.");
   }
