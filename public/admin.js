@@ -403,7 +403,10 @@
     const headers = matrix[0].map(normalize);
     const aliases = {
       date:["date","data","day","dia"],
-      listeners:["listeners","listener","ouvintes","ouvinte","uniquelisteners","monthlylisteners","ouvintesmensais"],
+      listeners:["listeners","listener","ouvintes","ouvinte","uniquelisteners"],
+      monthly_listeners:["monthlylisteners","ouvintesmensais"],
+      monthly_active_listeners:["monthlyactivelisteners","ouvintesativosmensais","ouvintesativos"],
+      super_listeners:["superlisteners","superouvintes"],
       streams:["streams","stream","reproductions","reproducao","reproducoes","reproducoesdiarias"],
       followers:["followers","follower","seguidores","seguidor"],
       saves:["saves","save","salvamentos","salvamento"],
@@ -431,11 +434,11 @@
     };
     return matrix.slice(1).map(values => {
       const result = {date:parseDate(values[indexes.date])};
-      for (const field of ["listeners","streams","followers","saves","playlist_adds"]) {
+      for (const field of ["listeners","monthly_listeners","monthly_active_listeners","super_listeners","streams","followers","saves","playlist_adds"]) {
         result[field] = indexes[field] >= 0 ? parseNumber(values[indexes[field]]) : null;
       }
       return result;
-    }).filter(item => item.date && ["listeners","streams","followers","saves","playlist_adds"].some(field => item[field] !== null)).slice(-730);
+    }).filter(item => item.date && ["listeners","monthly_listeners","monthly_active_listeners","super_listeners","streams","followers","saves","playlist_adds"].some(field => item[field] !== null)).slice(-730);
   }
   function renderSpotifyDaily(records) {
     if (!records.length) {
@@ -444,7 +447,7 @@
     }
     const latest = records[0];
     const previous = records.slice(1).find(item => Math.abs((Date.parse(latest.metric_date+"T00:00:00Z")-Date.parse(item.metric_date+"T00:00:00Z"))/86400000-7)<=2);
-    const fields = [["listeners","Ouvintes"],["streams","Reproduções"],["followers","Seguidores"],["saves","Salvamentos"],["playlist_adds","Adições a playlists"]];
+    const fields = [["listeners","Ouvintes diários"],["monthly_listeners","Ouvintes mensais"],["monthly_active_listeners","Ouvintes ativos mensais"],["super_listeners","Superouvintes"],["streams","Reproduções"],["followers","Seguidores"],["saves","Salvamentos"],["playlist_adds","Adições a playlists"]];
     const cards = fields.filter(([key])=>latest[key]!==null&&latest[key]!==undefined).map(([key,label])=>{
       let change = "";
       if (previous && previous[key]!==null && previous[key]!==undefined) {
