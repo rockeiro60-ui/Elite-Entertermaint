@@ -1152,9 +1152,18 @@ async function updateCareerItem(request, env, itemId) {
   if (!existing) throw new AppError("Item de planejamento não encontrado.", 404);
   if (user.role !== "admin" && existing.artist_id !== user.artist_id) throw new AppError("Você não tem acesso a este planejamento.", 403);
   const body = await readBody(request);
-  const status = String(body.status || existing.status);
+  const status = String(body.status ?? existing.status);
+  const itemType = String(body.item_type ?? existing.item_type);
+  const title = String(body.title ?? existing.title).trim();
+  const description = String(body.description ?? existing.description).trim();
+  const dueDate = String(body.due_date ?? existing.due_date ?? "").trim();
   if (!["planejado", "em_andamento", "concluido", "cancelado"].includes(status)) throw new AppError("Status inválido.");
-  await env.DB.prepare("UPDATE career_items SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(status, itemId).run();
+  if (!["meta", "tarefa", "lancamento", "reuniao", "prazo"].includes(itemType)) throw new AppError("Tipo de planejamento inválido.");
+  if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
+  if (description.length > 5000) throw new AppError("As observações devem ter no máximo 5.000 caracteres.");
+  if (dueDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)) throw new AppError("Informe uma data válida.");
+  await env.DB.prepare("UPDATE career_items SET status = ?, item_type = ?, title = ?, description = ?, due_date = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+    .bind(status, itemType, title, description, dueDate, itemId).run();
   const item = await env.DB.prepare("SELECT * FROM career_items WHERE id = ?").bind(itemId).first();
   return send({ ok: true, item });
 }
