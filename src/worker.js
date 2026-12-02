@@ -806,6 +806,29 @@ async function ensureSpotifyDailyMetricsTable(env) {
       FOREIGN KEY (created_by) REFERENCES users(id)
     )
   `).run();
+
+  // CREATE TABLE IF NOT EXISTS não atualiza tabelas que já existiam.
+  // Verifica o schema atual e adiciona colunas novas sem apagar dados.
+  const info = await env.DB.prepare("PRAGMA table_info(spotify_daily_metrics)").all();
+  const existing = new Set((info.results || []).map(column => column.name));
+  const migrations = {
+    listeners: "INTEGER",
+    monthly_listeners: "INTEGER",
+    monthly_active_listeners: "INTEGER",
+    super_listeners: "INTEGER",
+    streams: "INTEGER",
+    followers: "INTEGER",
+    saves: "INTEGER",
+    playlist_adds: "INTEGER",
+    source: "TEXT NOT NULL DEFAULT 'Spotify for Artists CSV'",
+    created_by: "TEXT",
+    created_at: "DATETIME DEFAULT CURRENT_TIMESTAMP"
+  };
+  for (const [column, definition] of Object.entries(migrations)) {
+    if (!existing.has(column)) {
+      await env.DB.prepare("ALTER TABLE spotify_daily_metrics ADD COLUMN " + column + " " + definition).run();
+    }
+  }
 }
 
 async function listSpotifyDailyMetrics(request, env, artistId) {
