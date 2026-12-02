@@ -58,6 +58,7 @@
       <button class="nav active" data-view="home">⌂ <span>Início</span></button>
       <button class="nav" data-view="assistant">✦ <span>Assistente IA</span></button>
       <button class="nav" data-view="departments">✦ <span>Departamentos IA</span></button>
+      <button class="nav" data-view="proposals">▣ <span>Propostas</span></button>
       <button class="nav" data-view="music">♫ <span>Laboratório musical</span></button>
       <button class="nav" data-view="video">▣ <span>Editor de vídeos</span></button>
       <button class="nav" data-view="library">▤ <span>Biblioteca de comandos</span></button>
@@ -409,6 +410,38 @@
           </form>
         </section>
       </section>
+    </section>
+
+    <section id="view-proposals" class="view">
+      <div class="section-head">
+        <div><div class="eyebrow orange">CENTRAL DE DECISÕES</div><h2>Propostas</h2><p class="muted">Registre ideias e planos dos departamentos para avaliação. Nenhuma proposta aprovada será executada automaticamente.</p></div>
+      </div>
+      <div class="panel proposal-form-panel">
+        <h3>Enviar proposta para aprovação</h3>
+        <form id="proposalForm">
+          <label for="proposalDepartment">Departamento responsável</label>
+          <select id="proposalDepartment" required>
+            <option value="">Selecione o departamento</option>
+            <option value="direction">Direção</option>
+            <option value="marketing">Marketing</option>
+            <option value="social-media">Social Media</option>
+            <option value="ar">A&R / Gestão Artística</option>
+            <option value="music-production">Produção Musical</option>
+            <option value="audiovisual">Audiovisual</option>
+            <option value="agenda">Agenda e Eventos</option>
+            <option value="commercial">Comercial e Parcerias</option>
+            <option value="finance">Administrativo e Financeiro</option>
+          </select>
+          <label for="proposalTitle">Título da proposta</label>
+          <input id="proposalTitle" maxlength="160" required placeholder="Resuma a ideia em poucas palavras">
+          <label for="proposalDescription">Descrição e justificativa</label>
+          <textarea id="proposalDescription" rows="6" maxlength="12000" required placeholder="Descreva a proposta, objetivos, etapas e recursos necessários..."></textarea>
+          <button class="primary" id="submitProposal" type="submit">Enviar para aprovação</button>
+        </form>
+        <p id="proposalFormStatus" class="muted" role="status" aria-live="polite"></p>
+      </div>
+      <div class="section-head"><h3>Minhas propostas e decisões</h3><p id="proposalListStatus" class="muted" role="status" aria-live="polite">Carregando propostas...</p></div>
+      <div id="proposalList" class="proposal-list"></div>
     </section>
 
     <section id="view-admin" class="view">
