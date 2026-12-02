@@ -14,9 +14,9 @@
   const departmentGrid = document.getElementById("departmentAgentGrid");
   const departmentStatus = document.getElementById("departmentAgentStatus");
   async function loadDepartmentAgents() {
-    if (!departmentGrid || document.body.dataset.role !== "admin") return;
+    if (!departmentGrid || !document.body.dataset.role) return;
     try {
-      const result = await request("/api/admin/departments");
+      const result = await request("/api/departments");
       departmentGrid.innerHTML = result.departments.map(dept => '<article class="department-agent-card"><div class="department-agent-top"><span class="department-agent-mark">✦</span><span class="department-agent-state">IA especializada</span></div><h4>' + escapeHtml(dept.name) + '</h4><b>' + escapeHtml(dept.role) + '</b><p>' + escapeHtml(dept.description) + '</p><small><strong>Limite de atuação:</strong> ' + escapeHtml(dept.scope) + '</small><button type="button" class="department-open-button" data-open-department="' + escapeHtml(dept.id) + '">Abrir departamento →</button></article>').join("");
       departmentStatus.textContent = result.departments.length + " departamentos disponíveis. Cada um tem conversa e histórico próprios.";
     } catch (error) {
