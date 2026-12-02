@@ -1161,7 +1161,7 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
-      const memoryMatch = path.match(/^\\/api\\/memory\\/([^/]+)$/);
+      const memoryMatch = path.match(/^\/api\/memory\/([^/]+)$/);
       if (memoryMatch) {
         const factId = decodeURIComponent(memoryMatch[1]);
         if (method === "PUT") return await updateMemoryFact(request, env, factId);
