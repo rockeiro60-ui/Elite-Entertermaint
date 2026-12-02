@@ -62,6 +62,7 @@
       <button class="nav" data-view="library">▤ <span>Biblioteca de comandos</span></button>
       <button class="nav" data-view="styles">◈ <span>Estilos visuais</span></button>
       <button class="nav" data-view="projects">▦ <span>Projetos e histórico</span></button>
+      <button class="nav artist-only" data-view="songs" hidden>♫ <span>Biblioteca de músicas</span></button>
       <button class="nav" data-view="favorites">☆ <span>Favoritos</span></button>
       <button class="nav artist-only" data-view="artist-memory" hidden>✧ <span>Minha memória</span></button>
       <button class="nav artist-only" data-view="artist-history" hidden>◷ <span>Histórico da IA</span></button>
@@ -285,6 +286,37 @@
         <button type="button" id="cancelProject" hidden>Cancelar edição</button>
         <p id="projectStatus" class="muted" role="status"></p>
         <div id="projectList"></div>
+      </div>
+    </section>
+
+
+    <section id="view-songs" class="view artist-only" hidden>
+      <div class="panel songs-panel">
+        <div class="eyebrow orange">CATÁLOGO MUSICAL</div>
+        <h2>Biblioteca de músicas</h2>
+        <p class="muted">Organize suas criações em um espaço privado, vinculado à sua conta de artista.</p>
+        <div id="songArtistWrap" class="admin-only" hidden>
+          <label for="songArtist">Artista</label>
+          <select id="songArtist"><option value="">Selecione o artista</option></select>
+        </div>
+        <form id="songForm">
+          <label for="songTitle">Título da música</label>
+          <input id="songTitle" maxlength="160" required placeholder="Nome da música">
+          <label for="songLyrics">Letra completa</label>
+          <textarea id="songLyrics" rows="12" maxlength="30000" placeholder="Escreva ou cole a letra aqui..."></textarea>
+          <label for="songStatus">Status</label>
+          <select id="songStatus">
+            <option value="rascunho">Rascunho</option>
+            <option value="em_producao">Em produção</option>
+            <option value="lancada">Lançada</option>
+          </select>
+          <div class="song-actions">
+            <button class="primary" id="saveSong" type="submit">Salvar música</button>
+            <button id="cancelSongEdit" type="button" hidden>Cancelar edição</button>
+          </div>
+        </form>
+        <p id="songStatusMessage" class="muted" role="status" aria-live="polite"></p>
+        <div id="songsList"></div>
       </div>
     </section>
 
