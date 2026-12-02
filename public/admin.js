@@ -18,6 +18,10 @@
       const selected = select.value;
       select.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.name)+'</option>').join("");
       if (data.artists.some(a => a.id === selected)) select.value = selected;
+      const profileSelect = document.getElementById("profileArtist");
+      const profileSelected = profileSelect.value;
+      profileSelect.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</option>').join("");
+      if (data.artists.some(a => a.id === profileSelected)) profileSelect.value = profileSelected;
       const memorySelected = memoryArtist.value;
       memoryArtist.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</option>').join("");
       if (data.artists.some(a => a.id === memorySelected)) memoryArtist.value = memorySelected;
@@ -115,6 +119,43 @@
       memoryStatus.textContent = "Memória atualizada com sucesso.";
       await loadMemoryFacts();
     } catch (error) { memoryStatus.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
+  const profileSelect = document.getElementById("profileArtist");
+  const profileForm = document.getElementById("artistProfileForm");
+  const profileStatus = document.getElementById("artistProfileStatus");
+  const profileFields = ["bio","genre","photo_url","cover_url","instagram","tiktok","spotify","youtube","other_socials","contract_status","contract_type","contract_start","contract_end","contract_notes","contact_phone","contact_email","representative","emergency_contact","career_manager","internal_notes"];
+  async function loadArtistProfile() {
+    const artistId = profileSelect.value;
+    profileForm.reset();
+    profileForm.querySelectorAll("input,textarea,select,button").forEach(field => field.disabled = !artistId);
+    if (!artistId) { profileStatus.textContent = "Selecione um artista para abrir a ficha."; return; }
+    profileStatus.textContent = "Carregando ficha confidencial...";
+    try {
+      const data = await request("/api/admin/artists/" + encodeURIComponent(artistId) + "/profile");
+      if (data.profile) profileFields.forEach(field => {
+        const control = profileForm.elements.namedItem(field);
+        if (control) control.value = data.profile[field] || (field === "contract_status" ? "nao_informado" : "");
+      });
+      profileStatus.textContent = "Ficha de " + data.artist.name + " carregada. Informações internas visíveis somente ao administrador.";
+    } catch (error) { profileStatus.textContent = error.message; }
+  }
+  profileSelect.addEventListener("change", loadArtistProfile);
+  profileForm.querySelectorAll("input,textarea,select,button").forEach(field => field.disabled = true);
+  profileForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const artistId = profileSelect.value;
+    if (!artistId) return;
+    const button = profileForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    profileStatus.textContent = "Salvando ficha...";
+    try {
+      const payload = {};
+      profileFields.forEach(field => { payload[field] = profileForm.elements.namedItem(field).value; });
+      await request("/api/admin/artists/" + encodeURIComponent(artistId) + "/profile", { method:"PUT", body:JSON.stringify(payload) });
+      profileStatus.textContent = "Ficha salva com sucesso.";
+    } catch (error) { profileStatus.textContent = error.message; }
     finally { button.disabled = false; }
   });
 
