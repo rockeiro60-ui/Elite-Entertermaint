@@ -13,3 +13,17 @@
 .music-lab-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px}
 .music-lab-footnote{margin-top:18px;color:#827b75;font-size:12px}
 @media(max-width:650px){.music-form{grid-template-columns:1fr}.music-lab-actions{align-items:flex-start;flex-direction:column}}
+
+
+/* Biblioteca de músicas */
+.songs-panel{max-width:1000px}
+.song-actions{display:flex;gap:10px;align-items:center;margin-top:12px}
+#songsList{margin-top:24px}
+.song-card{padding:16px;margin:12px 0;background:#0c0c0c;border:1px solid var(--line);border-radius:9px}
+.song-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.song-badge{font-size:11px;padding:4px 9px;border-radius:20px;background:#292929;color:#ddd}
+.song-badge.status-em_producao{background:#302519;color:#f0c58b}
+.song-badge.status-lancada{background:#173024;color:#a7dfb8}
+.song-preview{color:#aaa;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.song-edit{border:1px solid #4a292d;background:#241214;color:#eee;border-radius:6px;padding:8px 12px;cursor:pointer}
+@media(max-width:650px){.song-card-head{align-items:flex-start;flex-direction:column}}
