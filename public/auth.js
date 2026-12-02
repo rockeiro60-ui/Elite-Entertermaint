@@ -34,6 +34,9 @@
     const logout = document.getElementById("logoutButton");
     if (label) label.textContent = user.name + " · " + user.role;
     if (logout) logout.hidden = false;
+    document.querySelectorAll(".admin-only").forEach(item => item.hidden = user.role !== "admin");
+    document.body.dataset.role = user.role;
+    window.dispatchEvent(new CustomEvent("elite:authenticated", { detail: { user } }));
   };
 
   async function request(url, options = {}) {
@@ -133,6 +136,8 @@
       document.documentElement.classList.add("auth-required");
       root.hidden = false;
       logout.hidden = true;
+      document.querySelectorAll(".admin-only").forEach(item => item.hidden = true);
+      delete document.body.dataset.role;
       loginPassword.value = "";
       showLogin();
       logout.disabled = false;
