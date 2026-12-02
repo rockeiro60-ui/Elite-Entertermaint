@@ -743,7 +743,7 @@ async function updateArtistFacts(artistId, prompt, env) {
   `).bind(artistId).all();
 
   const existingFacts = (current.results || []).map(item =>
-    item.content.replace(/^FATO:\\s*/, "")
+    item.content.replace(/^FATO:\s*/, "")
   );
 
   const extraction = await fetch(
@@ -789,7 +789,7 @@ async function updateArtistFacts(artistId, prompt, env) {
     .join("\n")
     .trim();
 
-  const jsonText = raw.replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "");
+  const jsonText = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   const start = jsonText.indexOf("{");
   const end = jsonText.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("Formato inválido na atualização da memória.");
@@ -850,7 +850,7 @@ async function assistant(request, env) {
   const memories = await loadArtistMemory(artistId, env);
   const factContext = memories.facts.length
     ? "\n\nFATOS PERMANENTES CONFIRMADOS DESTE ARTISTA (priorize estes dados; não invente nem altere):\n" +
-      memories.facts.map((item, index) => "[" + (index + 1) + "] " + item.content.replace(/^FATO:\\s*/, "")).join("\n")
+      memories.facts.map((item, index) => "[" + (index + 1) + "] " + item.content.replace(/^FATO:\s*/, "")).join("\n")
     : "\n\nAinda não há fatos permanentes confirmados para este artista.";
   const conversationContext = memories.conversations.length
     ? "\n\nCONVERSAS RECENTES DESTE ARTISTA (use apenas como contexto auxiliar):\n" +
