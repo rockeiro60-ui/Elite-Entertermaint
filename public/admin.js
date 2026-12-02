@@ -450,6 +450,71 @@
         '<div class="artist-detail-body"><section><div class="eyebrow orange">BIOGRAFIA</div><h3>Sobre o artista</h3><p class="artist-bio">'+escapeHtml(profile.bio || "Biografia ainda não cadastrada.")+'</p></section>' +
         '<section><div class="eyebrow orange">PRESENÇA DIGITAL</div><h3>Redes e plataformas</h3><div class="artist-social-links">'+(links || '<span class="muted">Redes sociais ainda não cadastradas.</span>')+'</div>' +
         (otherSocials ? '<p>'+otherSocials+'</p>' : '')+'</section></div>' + adminSection;
+      const careerQuery = document.body.dataset.role === "admin" ? "?artist_id=" + encodeURIComponent(artistId) : "";
+      artistDetailContent.insertAdjacentHTML("beforeend",
+        '<section class="career-workspace"><div class="eyebrow orange">DESENVOLVIMENTO ARTÍSTICO</div><h3>Planejamento de carreira</h3><p class="muted">Metas, tarefas, lançamentos e compromissos organizados por artista.</p>' +
+        '<form class="career-form" id="careerItemForm"><div class="career-form-grid"><div><label for="careerItemType">Categoria</label><select id="careerItemType" name="item_type"><option value="meta">Meta</option><option value="tarefa">Tarefa</option><option value="lancamento">Lançamento</option><option value="reuniao">Reunião</option><option value="prazo">Prazo</option></select></div><div><label for="careerItemDate">Data prevista</label><input id="careerItemDate" name="due_date" type="date"></div></div><label for="careerItemTitle">Título</label><input id="careerItemTitle" name="title" maxlength="160" required placeholder="Ex.: Lançar novo single"><label for="careerItemDescription">Detalhes e observações</label><textarea id="careerItemDescription" name="description" rows="3" maxlength="5000" placeholder="Descreva o objetivo, próximos passos ou informações importantes"></textarea><button class="primary" type="submit">Adicionar ao planejamento</button></form>' +
+        '<p id="careerStatus" class="muted" role="status" aria-live="polite">Carregando planejamento...</p><div id="careerItemList" class="career-item-list"></div></section>'
+      );
+      const careerForm = document.getElementById("careerItemForm");
+      const careerStatus = document.getElementById("careerStatus");
+      const careerItemList = document.getElementById("careerItemList");
+      const careerRequest = async (url, options = {}) => {
+        const response = await fetch(url, { credentials:"same-origin", headers:{"Content-Type":"application/json"}, ...options });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Não foi possível acessar o planejamento.");
+        return data;
+      };
+      const renderCareerItems = items => {
+        careerItemList.innerHTML = items.length ? items.map(item =>
+          '<article class="career-item" data-career-id="' + escapeHtml(item.id) + '"><div class="career-item-main"><span class="career-item-type">' + escapeHtml(({meta:"META",tarefa:"TAREFA",lancamento:"LANÇAMENTO",reuniao:"REUNIÃO",prazo:"PRAZO"})[item.item_type] || "PLANEJAMENTO") + '</span><h4>' + escapeHtml(item.title) + '</h4>' +
+          (item.description ? '<p>' + escapeHtml(item.description) + '</p>' : '') + '<small>' + (item.due_date ? 'Data prevista: ' + escapeHtml(item.due_date.split("-").reverse().join("/")) : 'Sem data definida') + '</small></div><div class="career-item-actions"><select aria-label="Status do item" data-career-status><option value="planejado" ' + (item.status==="planejado"?"selected":"") + '>Planejado</option><option value="em_andamento" ' + (item.status==="em_andamento"?"selected":"") + '>Em andamento</option><option value="concluido" ' + (item.status==="concluido"?"selected":"") + '>Concluído</option><option value="cancelado" ' + (item.status==="cancelado"?"selected":"") + '>Cancelado</option></select><button type="button" data-career-delete>Excluir</button></div></article>'
+        ).join("") : '<p class="muted">Nenhum item cadastrado. Adicione a primeira meta, tarefa ou lançamento.</p>';
+      };
+      async function refreshCareerItems() {
+        try {
+          const data = await careerRequest("/api/career" + careerQuery);
+          renderCareerItems(data.items || []);
+          careerStatus.textContent = "Planejamento de " + data.artist.name + " · " + (data.items || []).length + " item(ns).";
+          careerForm.hidden = false;
+        } catch (error) {
+          careerForm.hidden = true;
+          careerItemList.innerHTML = "";
+          careerStatus.textContent = error.message;
+        }
+      }
+      careerForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = careerForm.querySelector("button[type=submit]");
+        button.disabled = true;
+        careerStatus.textContent = "Salvando item...";
+        const payload = Object.fromEntries(new FormData(careerForm).entries());
+        if (document.body.dataset.role === "admin") payload.artist_id = artistId;
+        try {
+          await careerRequest("/api/career", {method:"POST", body:JSON.stringify(payload)});
+          careerForm.reset();
+          await refreshCareerItems();
+        } catch (error) { careerStatus.textContent = error.message; }
+        finally { button.disabled = false; }
+      });
+      careerItemList.addEventListener("change", async event => {
+        if (!event.target.matches("[data-career-status]")) return;
+        const item = event.target.closest("[data-career-id]");
+        try {
+          await careerRequest("/api/career/" + encodeURIComponent(item.dataset.careerId), {method:"PUT", body:JSON.stringify({status:event.target.value})});
+          careerStatus.textContent = "Status atualizado.";
+        } catch (error) { careerStatus.textContent = error.message; }
+      });
+      careerItemList.addEventListener("click", async event => {
+        if (!event.target.matches("[data-career-delete]")) return;
+        const item = event.target.closest("[data-career-id]");
+        if (!confirm("Excluir este item do planejamento?")) return;
+        try {
+          await careerRequest("/api/career/" + encodeURIComponent(item.dataset.careerId), {method:"DELETE"});
+          await refreshCareerItems();
+        } catch (error) { careerStatus.textContent = error.message; }
+      });
+      refreshCareerItems();
     } catch (error) {
       artistDetailContent.innerHTML = '<p class="muted">'+escapeHtml(error.message)+'</p>';
     }
