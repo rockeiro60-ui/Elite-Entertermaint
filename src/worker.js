@@ -1987,7 +1987,7 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
-      const adminSpotifyMetricsMatch = path.match(/^\\/api\\/admin\\/artists\\/([^/]+)\\/spotify-metrics$/);
+      const adminSpotifyMetricsMatch = path.match(/^\/api\/admin\/artists\/([^/]+)\/spotify-metrics$/);
       if (adminSpotifyMetricsMatch) {
         const artistId = decodeURIComponent(adminSpotifyMetricsMatch[1]);
         if (method === "GET") return await listSpotifyMetrics(request, env, artistId);
