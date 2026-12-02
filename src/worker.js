@@ -883,6 +883,21 @@ async function resolveMemoryArtist(request, env, body = {}) {
   return { user, artist };
 }
 
+async function listArtistConversations(request, env) {
+  const user = await requireUser(request, env);
+  if (user.role !== "artist" || !user.artist_id) {
+    throw new AppError("Este histórico está disponível somente na conta do artista.", 403);
+  }
+  const conversations = await env.DB.prepare(`
+    SELECT id, content, created_at
+    FROM artist_memory
+    WHERE artist_id = ? AND content LIKE 'CONVERSA:%'
+    ORDER BY created_at DESC
+    LIMIT 30
+  `).bind(user.artist_id).all();
+  return send({ conversations: conversations.results || [] });
+}
+
 async function listMemoryFacts(request, env) {
   const { artist } = await resolveMemoryArtist(request, env);
   const facts = await env.DB.prepare(`
@@ -1179,6 +1194,11 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
+
+      if (path === "/api/conversations") {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        return await listArtistConversations(request, env);
+      }
 
       if (path === "/api/memory") {
         if (method === "GET") return await listMemoryFacts(request, env);
