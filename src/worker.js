@@ -781,7 +781,7 @@ async function updateArtistFacts(artistId, prompt, env) {
             LIMIT 30
           `).bind(artistId).all()).results || [],
           mensagem_mais_recente_do_artista: String(prompt || "").slice(0, 6000)
-        }))
+        })
       }),
       signal: AbortSignal.timeout(20000)
     }
