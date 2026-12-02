@@ -102,6 +102,95 @@
     }
   });
 
+
+  const proposalsNav = document.querySelector('[data-view="proposals"]');
+  const proposalForm = document.getElementById("proposalForm");
+  const proposalList = document.getElementById("proposalList");
+  const proposalFormStatus = document.getElementById("proposalFormStatus");
+  const proposalListStatus = document.getElementById("proposalListStatus");
+  const proposalStatuses = {
+    pending: "Aguardando aprovação",
+    approved: "Aprovada",
+    rejected: "Rejeitada",
+    changes_requested: "Alterações solicitadas"
+  };
+
+  async function loadProposals() {
+    if (!proposalList) return;
+    proposalListStatus.textContent = "Carregando propostas...";
+    try {
+      const data = await request("/api/proposals");
+      const proposals = data.proposals || [];
+      proposalListStatus.textContent = data.can_decide
+        ? proposals.length + " propostas registradas. Você tem permissão para decidir."
+        : proposals.length + " propostas enviadas por você.";
+      if (!proposals.length) {
+        proposalList.innerHTML = '<div class="panel"><p class="muted">Nenhuma proposta registrada ainda.</p></div>';
+        return;
+      }
+      proposalList.innerHTML = proposals.map(item => {
+        const dept = document.querySelector('#proposalDepartment option[value="' + item.department_id + '"]')?.textContent || item.department_id;
+        const actions = data.can_decide && item.status === "pending"
+          ? '<div class="proposal-actions"><button type="button" data-proposal-action="approve" data-proposal-id="' + escapeHtml(item.id) + '">Aprovar</button><button type="button" data-proposal-action="request_changes" data-proposal-id="' + escapeHtml(item.id) + '">Solicitar alterações</button><button type="button" data-proposal-action="reject" data-proposal-id="' + escapeHtml(item.id) + '">Rejeitar</button></div>'
+          : "";
+        return '<article class="proposal-card"><div class="proposal-card-head"><span class="proposal-department">' + escapeHtml(dept) + '</span><span class="proposal-status status-' + escapeHtml(item.status) + '">' + escapeHtml(proposalStatuses[item.status] || item.status) + '</span></div><h3>' + escapeHtml(item.title) + '</h3><p class="proposal-description">' + escapeHtml(item.description).replace(/\n/g, "<br>") + '</p><div class="proposal-meta">Enviada por ' + escapeHtml(item.creator_name || "Usuário") + ' · ' + escapeHtml(item.created_at || "") + '</div>' + (item.review_note ? '<p class="proposal-review-note"><b>Observação:</b> ' + escapeHtml(item.review_note) + '</p>' : '') + actions + '</article>';
+      }).join("");
+    } catch (error) {
+      proposalListStatus.textContent = error.message;
+      proposalList.innerHTML = "";
+    }
+  }
+
+  if (proposalsNav) proposalsNav.addEventListener("click", loadProposals);
+
+  proposalForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = proposalForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    proposalFormStatus.textContent = "Enviando proposta...";
+    try {
+      await request("/api/proposals", {
+        method: "POST",
+        body: JSON.stringify({
+          department_id: document.getElementById("proposalDepartment").value,
+          title: document.getElementById("proposalTitle").value.trim(),
+          description: document.getElementById("proposalDescription").value.trim()
+        })
+      });
+      proposalForm.reset();
+      proposalFormStatus.textContent = "Proposta enviada e registrada para avaliação dos fundadores.";
+      await loadProposals();
+    } catch (error) {
+      proposalFormStatus.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  proposalList?.addEventListener("click", async event => {
+    const button = event.target.closest("[data-proposal-action]");
+    if (!button) return;
+    const action = button.dataset.proposalAction;
+    const note = action === "approve" ? "" : window.prompt(
+      action === "reject" ? "Informe o motivo da rejeição:" : "Informe quais alterações devem ser feitas:"
+    );
+    if (action !== "approve" && (note === null || !note.trim())) return;
+    const labels = { approve: "Aprovando...", reject: "Rejeitando...", request_changes: "Registrando solicitação..." };
+    button.disabled = true;
+    proposalListStatus.textContent = labels[action];
+    try {
+      await request("/api/proposals/" + encodeURIComponent(button.dataset.proposalId) + "/decision", {
+        method: "POST",
+        body: JSON.stringify({ action, note: note || "" })
+      });
+      proposalListStatus.textContent = "Decisão registrada. A proposta não será executada automaticamente.";
+      await loadProposals();
+    } catch (error) {
+      proposalListStatus.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+
   async function load() {
     if (document.body.dataset.role !== "admin") return;
     try {
