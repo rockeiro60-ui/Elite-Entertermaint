@@ -304,6 +304,13 @@
           <input id="songTitle" maxlength="160" required placeholder="Nome da música">
           <label for="songLyrics">Letra completa</label>
           <textarea id="songLyrics" rows="12" maxlength="30000" placeholder="Escreva ou cole a letra aqui..."></textarea>
+          <label for="songCategory">Categoria</label>
+          <select id="songCategory">
+            <option value="single">Single</option>
+            <option value="ep">EP</option>
+            <option value="album">Álbum</option>
+            <option value="projeto">Projeto</option>
+          </select>
           <label for="songStatus">Status</label>
           <select id="songStatus">
             <option value="rascunho">Rascunho</option>
@@ -323,6 +330,13 @@
             <option value="rascunho">Rascunho</option>
             <option value="em_producao">Em produção</option>
             <option value="lancada">Lançada</option>
+          </select>
+          <select id="songCategoryFilter" aria-label="Filtrar músicas por categoria">
+            <option value="all">Todas as categorias</option>
+            <option value="single">Singles</option>
+            <option value="ep">EPs</option>
+            <option value="album">Álbuns</option>
+            <option value="projeto">Projetos</option>
           </select>
           <select id="songSort" aria-label="Ordenar músicas">
             <option value="newest">Mais recentes</option>
