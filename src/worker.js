@@ -1300,7 +1300,7 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
-      const songMatch = path.match(/^\\/api\\/songs\\/([^/]+)$/);
+      const songMatch = path.match(/^\/api\/songs\/([^/]+)$/);
       if (songMatch) {
         const songId = decodeURIComponent(songMatch[1]);
         if (method === "GET") return await getSong(request, env, songId);
