@@ -60,14 +60,32 @@ function requireDB(env) {
 }
 
 function checkOrigin(request) {
-  if (request.headers.get("Origin") !== CONFIG.origin) {
+  const origin = request.headers.get("Origin");
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+
+  if (origin && origin !== CONFIG.origin) {
     throw new AppError("Origem não autorizada.", 403);
   }
 
-  const fetchSite = request.headers.get("Sec-Fetch-Site");
-
   if (fetchSite && fetchSite !== "same-origin") {
     throw new AppError("Requisição não autorizada.", 403);
+  }
+
+  // Navegadores podem omitir Origin em requisições GET same-origin.
+  // Nesse caso, confirma a origem pelo Referer antes de permitir a chamada.
+  if (!origin) {
+    const referer = request.headers.get("Referer");
+    let refererOrigin = null;
+
+    try {
+      refererOrigin = referer ? new URL(referer).origin : null;
+    } catch {
+      refererOrigin = null;
+    }
+
+    if (refererOrigin !== CONFIG.origin) {
+      throw new AppError("Origem não autorizada.", 403);
+    }
   }
 }
 
