@@ -1703,13 +1703,13 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
-      const proposalDecisionMatch = path.match(/^\\/api\\/proposals\\/([^/]+)\\/decision$/);
+      const proposalDecisionMatch = path.match(/^\/api\/proposals\/([^/]+)\/decision$/);
       if (proposalDecisionMatch) {
         if (method !== "POST") throw new AppError("Método não permitido.", 405);
         return await decideDepartmentProposal(request, env, decodeURIComponent(proposalDecisionMatch[1]));
       }
 
-      const proposalMatch = path.match(/^\\/api\\/proposals\\/([^/]+)$/);
+      const proposalMatch = path.match(/^\/api\/proposals\/([^/]+)$/);
       if (proposalMatch) {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
         return await getDepartmentProposal(request, env, decodeURIComponent(proposalMatch[1]));
