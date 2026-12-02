@@ -589,6 +589,27 @@
         '<div class="artist-detail-body"><section><div class="eyebrow orange">BIOGRAFIA</div><h3>Sobre o artista</h3><p class="artist-bio">'+escapeHtml(profile.bio || "Biografia ainda não cadastrada.")+'</p></section>' +
         '<section><div class="eyebrow orange">PRESENÇA DIGITAL</div><h3>Redes e plataformas</h3><div class="artist-social-links">'+(links || '<span class="muted">Redes sociais ainda não cadastradas.</span>')+'</div>' +
         (otherSocials ? '<p>'+otherSocials+'</p>' : '')+'</section></div>' + adminSection;
+      artistDetailContent.insertAdjacentHTML("beforeend",
+        '<section class="spotify-profile-panel"><div class="eyebrow orange">DADOS OFICIAIS · SPOTIFY FOR ARTISTS</div><h3>Spotify Analytics</h3><p class="muted">Desempenho registrado pela ELITE a partir dos relatórios importados.</p><div id="artistSpotifyStats" class="career-stats"><p class="muted">Carregando estatísticas...</p></div><p id="artistSpotifyDate" class="muted" role="status"></p></section>'
+      );
+      try {
+        const spotifyData = await request("/api/artists/" + encodeURIComponent(artistId) + "/spotify-daily");
+        const records = spotifyData.metrics || [];
+        const latest = records[0];
+        const metricLabels = [["listeners","Ouvintes diários"],["monthly_listeners","Ouvintes mensais"],["monthly_active_listeners","Ouvintes ativos mensais"],["super_listeners","Superouvintes"],["streams","Reproduções"],["playlist_adds","Adições a playlists"],["saves","Salvamentos"],["followers","Seguidores"]];
+        const statsEl = document.getElementById("artistSpotifyStats");
+        const dateEl = document.getElementById("artistSpotifyDate");
+        if (!latest) {
+          statsEl.innerHTML = '<p class="muted">Ainda não há estatísticas importadas para este artista.</p>';
+          dateEl.textContent = document.body.dataset.role === "admin" ? "Importe o CSV em Administração → Spotify Analytics." : "As estatísticas serão exibidas quando forem importadas pela equipe.";
+        } else {
+          statsEl.innerHTML = metricLabels.map(([field,label]) => '<div class="career-stat"><small>'+label+'</small><strong>'+ (latest[field] == null ? "—" : Number(latest[field]).toLocaleString("pt-BR")) +'</strong></div>').join("");
+          dateEl.textContent = "Última atualização disponível: " + latest.metric_date.split("-").reverse().join("/") + " · Histórico recente: " + records.length + " registro(s).";
+        }
+      } catch (spotifyError) {
+        const statsEl = document.getElementById("artistSpotifyStats");
+        if (statsEl) statsEl.innerHTML = '<p class="muted">Não foi possível carregar as estatísticas do Spotify.</p>';
+      }
       const careerQuery = document.body.dataset.role === "admin" ? "?artist_id=" + encodeURIComponent(artistId) : "";
       artistDetailContent.insertAdjacentHTML("beforeend",
         '<section class="career-workspace"><div class="eyebrow orange">DESENVOLVIMENTO ARTÍSTICO</div><h3>Planejamento de carreira</h3><p class="muted">Metas, tarefas, lançamentos e compromissos organizados por artista.</p>' +
