@@ -468,7 +468,7 @@
       const renderCareerItems = items => {
         careerItemList.innerHTML = items.length ? items.map(item =>
           '<article class="career-item" data-career-id="' + escapeHtml(item.id) + '"><div class="career-item-main"><span class="career-item-type">' + escapeHtml(({meta:"META",tarefa:"TAREFA",lancamento:"LANÇAMENTO",reuniao:"REUNIÃO",prazo:"PRAZO"})[item.item_type] || "PLANEJAMENTO") + '</span><h4>' + escapeHtml(item.title) + '</h4>' +
-          (item.description ? '<p>' + escapeHtml(item.description) + '</p>' : '') + '<small>' + (item.due_date ? 'Data prevista: ' + escapeHtml(item.due_date.split("-").reverse().join("/")) : 'Sem data definida') + '</small></div><div class="career-item-actions"><select aria-label="Status do item" data-career-status><option value="planejado" ' + (item.status==="planejado"?"selected":"") + '>Planejado</option><option value="em_andamento" ' + (item.status==="em_andamento"?"selected":"") + '>Em andamento</option><option value="concluido" ' + (item.status==="concluido"?"selected":"") + '>Concluído</option><option value="cancelado" ' + (item.status==="cancelado"?"selected":"") + '>Cancelado</option></select><button type="button" data-career-delete>Excluir</button></div></article>'
+          (item.description ? '<p>' + escapeHtml(item.description) + '</p>' : '') + '<small>' + (item.due_date ? 'Data prevista: ' + escapeHtml(item.due_date.split("-").reverse().join("/")) : 'Sem data definida') + '</small></div><div class="career-item-actions"><select aria-label="Status do item" data-career-status><option value="planejado" ' + (item.status==="planejado"?"selected":"") + '>Planejado</option><option value="em_andamento" ' + (item.status==="em_andamento"?"selected":"") + '>Em andamento</option><option value="concluido" ' + (item.status==="concluido"?"selected":"") + '>Concluído</option><option value="cancelado" ' + (item.status==="cancelado"?"selected":"") + '>Cancelado</option></select><button type="button" data-career-edit>Editar</button><button type="button" data-career-delete>Excluir</button></div><form class="career-edit-form" data-career-edit-form hidden><label>Categoria<select name="item_type"><option value="meta" '+(item.item_type==="meta"?"selected":"")+'>Meta</option><option value="tarefa" '+(item.item_type==="tarefa"?"selected":"")+'>Tarefa</option><option value="lancamento" '+(item.item_type==="lancamento"?"selected":"")+'>Lançamento</option><option value="reuniao" '+(item.item_type==="reuniao"?"selected":"")+'>Reunião</option><option value="prazo" '+(item.item_type==="prazo"?"selected":"")+'>Prazo</option></select></label><label>Título<input name="title" maxlength="160" required value="'+escapeHtml(item.title)+'"></label><label>Data prevista<input name="due_date" type="date" value="'+escapeHtml(item.due_date||"")+'"></label><label>Detalhes<textarea name="description" maxlength="5000" rows="3">'+escapeHtml(item.description||"")+'</textarea></label><div class="career-item-actions"><button class="primary" type="submit">Salvar alterações</button><button type="button" data-career-cancel>Cancelar</button></div></form></article>'
         ).join("") : '<p class="muted">Nenhum item cadastrado. Adicione a primeira meta, tarefa ou lançamento.</p>';
       };
       async function refreshCareerItems() {
@@ -506,13 +506,39 @@
         } catch (error) { careerStatus.textContent = error.message; }
       });
       careerItemList.addEventListener("click", async event => {
-        if (!event.target.matches("[data-career-delete]")) return;
         const item = event.target.closest("[data-career-id]");
-        if (!confirm("Excluir este item do planejamento?")) return;
+        if (!item) return;
+        if (event.target.matches("[data-career-edit]")) {
+          item.querySelector("[data-career-edit-form]").hidden = false;
+          return;
+        }
+        if (event.target.matches("[data-career-cancel]")) {
+          item.querySelector("[data-career-edit-form]").hidden = true;
+          return;
+        }
+        if (event.target.matches("[data-career-delete]")) {
+          if (!confirm("Excluir este item do planejamento?")) return;
+          try {
+            await careerRequest("/api/career/" + encodeURIComponent(item.dataset.careerId), {method:"DELETE"});
+            await refreshCareerItems();
+          } catch (error) { careerStatus.textContent = error.message; }
+        }
+      });
+      careerItemList.addEventListener("submit", async event => {
+        const form = event.target.closest("[data-career-edit-form]");
+        if (!form) return;
+        event.preventDefault();
+        const item = form.closest("[data-career-id]");
+        const payload = Object.fromEntries(new FormData(form).entries());
+        payload.status = item.querySelector("[data-career-status]").value;
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
         try {
-          await careerRequest("/api/career/" + encodeURIComponent(item.dataset.careerId), {method:"DELETE"});
+          await careerRequest("/api/career/" + encodeURIComponent(item.dataset.careerId), {method:"PUT", body:JSON.stringify(payload)});
+          careerStatus.textContent = "Item atualizado.";
           await refreshCareerItems();
         } catch (error) { careerStatus.textContent = error.message; }
+        finally { button.disabled = false; }
       });
       refreshCareerItems();
     } catch (error) {
