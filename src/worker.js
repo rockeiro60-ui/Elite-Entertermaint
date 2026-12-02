@@ -761,7 +761,7 @@ async function updateArtistFacts(artistId, prompt, env) {
         store: false,
         system_instruction: [
           "Você organiza a memória permanente de um artista para o ELITE Entertainment.",
-          "Atualize a lista de fatos usando SOMENTE informações explicitamente afirmadas pelo artista na mensagem mais recente ou já presentes nos fatos existentes.",
+          "Atualize a lista usando SOMENTE informações explicitamente afirmadas pelo artista na mensagem mais recente, nos trechos PEDIDO DO ARTISTA das conversas anteriores ou nos fatos existentes. Nunca extraia fatos das respostas da ELITE.",
           "Guarde apenas informações duradouras: nome artístico, identidade, gêneros e estilo, referências, preferências, coisas que não gosta, projetos, objetivos, decisões e correções.",
           "Não transforme pedidos de criação, personagens, letras fictícias, exemplos ou hipóteses em fatos sobre o artista.",
           "Não deduza informações. Preserve nomes, termos e detalhes importantes com fidelidade.",
