@@ -145,17 +145,57 @@
     </section>
 
     <section id="view-music" class="view">
-      <div class="panel">
-        <div class="eyebrow orange">MUSIC LAB</div>
+      <div class="panel music-lab-panel">
+        <div class="eyebrow orange">MUSIC LAB · ESTÚDIO DE CRIAÇÃO</div>
         <h2>Laboratório musical</h2>
-        <p class="muted">Desenvolva letras, rimas, refrões, conceitos e narrativas de projetos musicais.</p>
-        <div class="chips">
-          <button data-mode="Composição musical">Escrever letra</button>
-          <button data-mode="Rimas e refrões">Encontrar rimas</button>
-          <button data-mode="Criação de refrão">Criar refrão</button>
-          <button data-mode="Conceito de álbum">Conceito de álbum</button>
+        <p class="muted">Transforme uma ideia em música. Defina a direção criativa e a IA ajudará a desenvolver o material.</p>
+        <div class="music-form">
+          <div>
+            <label for="musicGoal">O que vamos criar?</label>
+            <select id="musicGoal">
+              <option value="Composição de uma música completa">Música completa</option>
+              <option value="Escrever ou desenvolver uma letra">Letra</option>
+              <option value="Criar um refrão marcante">Refrão</option>
+              <option value="Criar versos e rimas">Versos e rimas</option>
+              <option value="Desenvolver conceito e narrativa de álbum">Conceito de álbum</option>
+              <option value="Revisar e melhorar uma letra existente">Revisar uma letra</option>
+            </select>
+          </div>
+          <div>
+            <label for="musicStyle">Direção musical</label>
+            <select id="musicStyle">
+              <option value="Trap melódico">Trap melódico</option>
+              <option value="Trap sombrio">Trap sombrio</option>
+              <option value="Plug">Plug</option>
+              <option value="R&B">R&B</option>
+              <option value="Drill">Drill</option>
+              <option value="Funk">Funk</option>
+              <option value="Outro estilo, a definir">Outro / não definido</option>
+            </select>
+          </div>
+          <div>
+            <label for="musicTheme">Tema ou sentimento</label>
+            <input id="musicTheme" maxlength="240" placeholder="Ex.: saudade, ambição, relacionamento desgastado...">
+          </div>
+          <div>
+            <label for="musicStructure">Estrutura desejada</label>
+            <select id="musicStructure">
+              <option value="Livre, escolha a estrutura que melhor funcionar">Deixar a IA sugerir</option>
+              <option value="Intro, refrão, verso 1, refrão, verso 2 e final">Intro + refrão + 2 versos</option>
+              <option value="Intro curta, verso, refrão e verso final">Intro + verso + refrão</option>
+              <option value="Refrão forte e dois versos curtos">Refrão + versos curtos</option>
+              <option value="Somente refrão">Somente refrão</option>
+              <option value="Estrutura experimental, sem formato fixo">Experimental</option>
+            </select>
+          </div>
         </div>
-        <button class="primary" data-go="assistant">Começar criação →</button>
+        <label for="musicNotes">Ideia, história ou detalhes importantes</label>
+        <textarea id="musicNotes" rows="5" maxlength="5000" placeholder="Conte a história, descreva a emoção, inclua frases soltas ou explique o que você quer transmitir..."></textarea>
+        <div class="music-lab-actions">
+          <button class="primary" id="musicCreate">Desenvolver com a IA →</button>
+          <span class="muted" id="musicLabStatus" role="status" aria-live="polite"></span>
+        </div>
+        <p class="music-lab-footnote">A criação será enviada à Assistente IA e ficará vinculada à memória e ao histórico do artista selecionado.</p>
       </div>
     </section>
 
