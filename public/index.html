@@ -476,11 +476,9 @@
           <input id="accountEmail" name="email" type="email" maxlength="254" autocomplete="email" required>
           <label for="accountNewPassword">Nova senha <span class="muted">(deixe em branco para manter a atual)</span></label>
           <input id="accountNewPassword" name="new_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Mínimo de 12 caracteres">
-          <label for="accountCurrentPassword">Senha atual (obrigatória para salvar)</label>
-          <input id="accountCurrentPassword" name="current_password" type="password" required maxlength="128" autocomplete="current-password">
           <button class="primary" id="saveAccount" type="submit">Salvar alterações</button>
         </form>
-        <p id="accountStatus" class="muted" role="status" aria-live="polite">Por segurança, será necessário confirmar sua senha atual.</p>
+        <p id="accountStatus" class="muted" role="status" aria-live="polite">As alterações serão aplicadas à sua conta autenticada.</p>
       </div>
     </section>
 
