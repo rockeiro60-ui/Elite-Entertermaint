@@ -374,6 +374,97 @@
     finally { button.disabled = false; }
   });
 
+
+  const artistsNav = document.querySelector('[data-view="artists"]');
+  const artistRosterGrid = document.getElementById("artistRosterGrid");
+  const artistsStatus = document.getElementById("artistsStatus");
+  const artistRosterSearch = document.getElementById("artistRosterSearch");
+  const artistDetail = document.getElementById("artistDetail");
+  const artistDetailContent = document.getElementById("artistDetailContent");
+  let artistRoster = [];
+  const safeWebUrl = value => /^https?:\\/\\//i.test(String(value || "").trim()) ? String(value).trim() : "";
+  function socialLink(label, value) {
+    const url = safeWebUrl(value);
+    return url ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + label + ' ↗</a>' : "";
+  }
+  function renderArtistRoster() {
+    const query = String(artistRosterSearch?.value || "").trim().toLocaleLowerCase("pt-BR");
+    const visible = artistRoster.filter(artist => (artist.name + " " + (artist.genre || "")).toLocaleLowerCase("pt-BR").includes(query));
+    if (!visible.length) {
+      artistRosterGrid.innerHTML = '<div class="panel artist-empty"><h3>Nenhum artista encontrado</h3><p class="muted">Cadastre artistas na Administração ou ajuste sua busca.</p></div>';
+      return;
+    }
+    artistRosterGrid.innerHTML = visible.map(artist => {
+      const photo = safeWebUrl(artist.photo_url);
+      const cover = safeWebUrl(artist.cover_url);
+      return '<button type="button" class="artist-roster-card" data-artist-open="' + escapeHtml(artist.id) + '">' +
+        '<span class="artist-card-image" style="' + (cover ? 'background-image:linear-gradient(180deg,transparent,#090909),url(&quot;' + escapeHtml(cover) + '&quot;);' : '') + '">' +
+        (photo ? '<img src="' + escapeHtml(photo) + '" alt="Foto de ' + escapeHtml(artist.name) + '" loading="lazy">' : '<span class="artist-card-placeholder">ELITE</span>') +
+        '</span><span class="artist-card-copy"><span class="eyebrow">ELITE ARTIST</span><strong>' + escapeHtml(artist.name) + '</strong>' +
+        '<small>' + escapeHtml(artist.genre || "Estilo musical não informado") + '</small><span class="artist-card-link">Ver perfil →</span></span></button>';
+    }).join("");
+  }
+  async function loadArtistRoster() {
+    if (!artistRosterGrid) return;
+    artistsStatus.textContent = "Carregando roster...";
+    artistRosterGrid.innerHTML = "";
+    artistDetail.hidden = true;
+    artistRosterGrid.hidden = false;
+    try {
+      const data = await request("/api/artists");
+      artistRoster = data.artists || [];
+      renderArtistRoster();
+      artistsStatus.textContent = artistRoster.length + " artista(s) no roster da ELITE.";
+    } catch (error) {
+      artistsStatus.textContent = error.message;
+      artistRosterGrid.innerHTML = '<p class="muted">Não foi possível carregar os artistas.</p>';
+    }
+  }
+  async function openArtistDetail(artistId) {
+    const artist = artistRoster.find(item => item.id === artistId);
+    if (!artist) return;
+    artistRosterGrid.hidden = true;
+    artistDetail.hidden = false;
+    artistDetailContent.innerHTML = '<p class="muted">Carregando perfil...</p>';
+    try {
+      let profile = artist;
+      if (document.body.dataset.role === "admin") {
+        const privateData = await request("/api/admin/artists/" + encodeURIComponent(artistId) + "/profile");
+        profile = { ...artist, ...(privateData.profile || {}) };
+      }
+      const cover = safeWebUrl(profile.cover_url);
+      const photo = safeWebUrl(profile.photo_url);
+      const links = [
+        socialLink("Instagram", profile.instagram), socialLink("TikTok", profile.tiktok),
+        socialLink("Spotify", profile.spotify), socialLink("YouTube", profile.youtube)
+      ].filter(Boolean).join("");
+      const otherSocials = escapeHtml(profile.other_socials || "");
+      const adminSection = document.body.dataset.role === "admin" ? '<section class="artist-private-panel"><div class="eyebrow orange">ACESSO RESTRITO · ADMINISTRAÇÃO</div><h3>Informações internas</h3><div class="artist-info-grid">' +
+        [['Telefone',profile.contact_phone],['E-mail',profile.contact_email],['Representante',profile.representative],['Responsável pela carreira',profile.career_manager],['Contato de emergência',profile.emergency_contact],['Situação contratual',profile.contract_status],['Tipo de contrato',profile.contract_type],['Início do contrato',profile.contract_start],['Término do contrato',profile.contract_end]].filter(row=>row[1]).map(row=>'<div><small>'+row[0]+'</small><b>'+escapeHtml(row[1])+'</b></div>').join("") +
+        '</div>' + (profile.contract_notes ? '<h4>Observações do contrato</h4><p>'+escapeHtml(profile.contract_notes)+'</p>' : '') +
+        (profile.internal_notes ? '<h4>Observações internas</h4><p>'+escapeHtml(profile.internal_notes)+'</p>' : '') +
+        '<p class="muted">Para editar essas informações, utilize a ficha confidencial em Administração.</p></section>' : "";
+      artistDetailContent.innerHTML = '<div class="artist-detail-cover" ' + (cover ? 'style="background-image:linear-gradient(90deg,#090909 8%,rgba(9,9,9,.55),rgba(9,9,9,.2)),url(&quot;'+escapeHtml(cover)+'&quot;)"' : '') + '>' +
+        (photo ? '<img src="'+escapeHtml(photo)+'" alt="Foto de '+escapeHtml(artist.name)+'">' : '<div class="artist-detail-placeholder">ELITE</div>') +
+        '<div><div class="eyebrow orange">ELITE ENTERTAINMENT · ARTIST PROFILE</div><h2>'+escapeHtml(artist.name)+'</h2><p>'+escapeHtml(profile.genre || "Artista ELITE")+'</p></div></div>' +
+        '<div class="artist-detail-body"><section><div class="eyebrow orange">BIOGRAFIA</div><h3>Sobre o artista</h3><p class="artist-bio">'+escapeHtml(profile.bio || "Biografia ainda não cadastrada.")+'</p></section>' +
+        '<section><div class="eyebrow orange">PRESENÇA DIGITAL</div><h3>Redes e plataformas</h3><div class="artist-social-links">'+(links || '<span class="muted">Redes sociais ainda não cadastradas.</span>')+'</div>' +
+        (otherSocials ? '<p>'+otherSocials+'</p>' : '')+'</section></div>' + adminSection;
+    } catch (error) {
+      artistDetailContent.innerHTML = '<p class="muted">'+escapeHtml(error.message)+'</p>';
+    }
+  }
+  if (artistsNav) artistsNav.addEventListener("click", loadArtistRoster);
+  if (artistRosterGrid) artistRosterGrid.addEventListener("click", event => {
+    const card = event.target.closest("[data-artist-open]");
+    if (card) openArtistDetail(card.dataset.artistOpen);
+  });
+  artistRosterSearch?.addEventListener("input", renderArtistRoster);
+  document.getElementById("artistDetailBack")?.addEventListener("click", () => {
+    artistDetail.hidden = true;
+    artistRosterGrid.hidden = false;
+  });
+
   nav.addEventListener("click", load);
   if (departmentsNav) departmentsNav.addEventListener("click", loadDepartmentAgents);
   window.addEventListener("elite:authenticated", load);
