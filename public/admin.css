@@ -112,3 +112,10 @@
 .artist-detail-cover>.artist-cover-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.42;z-index:-2}
 .artist-detail-cover>.artist-profile-image{position:relative;z-index:1;width:170px;height:210px;object-fit:cover;border-radius:9px;border:1px solid #684044;box-shadow:0 12px 35px #0008}
 @media(max-width:600px){.artist-detail-cover>.artist-profile-image{width:125px;height:155px}}
+
+
+.account-panel{max-width:620px;margin-top:18px}
+.account-panel .muted{font-size:12px}
+.account-panel form{max-width:520px}
+.account-panel input{width:100%;padding:11px 12px;border:1px solid #39332d;border-radius:7px;background:#090909;color:#f4f1ec;font:inherit}
+.account-panel label span{font-weight:400}
