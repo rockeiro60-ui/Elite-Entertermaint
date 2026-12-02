@@ -699,7 +699,7 @@ async function listSongs(request, env) {
   const url = new URL(request.url);
   const { artist } = await resolveSongArtist(request, env, url.searchParams.get("artist_id"));
   const songs = await env.DB.prepare(`
-    SELECT id, artist_id, title, lyrics, status, created_at, updated_at
+    SELECT id, artist_id, title, lyrics, status, category, created_at, updated_at
     FROM songs WHERE artist_id = ?
     ORDER BY updated_at DESC, created_at DESC
   `).bind(artist.id).all();
@@ -713,16 +713,18 @@ async function createSong(request, env) {
   const title = String(body.title || "").trim();
   const lyrics = String(body.lyrics || "");
   const status = String(body.status || "rascunho");
+  const category = String(body.category || "single");
   if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
   if (lyrics.length > 30000) throw new AppError("A letra deve ter no máximo 30.000 caracteres.");
   if (!["rascunho", "em_producao", "lancada"].includes(status)) throw new AppError("Status inválido.");
+  if (!["single", "ep", "album", "projeto"].includes(category)) throw new AppError("Categoria inválida.");
   const id = crypto.randomUUID();
   await env.DB.prepare(`
-    INSERT INTO songs (id, artist_id, title, lyrics, status)
-    VALUES (?, ?, ?, ?, ?)
-  `).bind(id, artist.id, title, lyrics, status).run();
+    INSERT INTO songs (id, artist_id, title, lyrics, status, category)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).bind(id, artist.id, title, lyrics, status, category).run();
   const song = await env.DB.prepare(`
-    SELECT id, artist_id, title, lyrics, status, created_at, updated_at
+    SELECT id, artist_id, title, lyrics, status, category, created_at, updated_at
     FROM songs WHERE id = ?
   `).bind(id).first();
   return send({ ok: true, song }, 201);
@@ -731,7 +733,7 @@ async function createSong(request, env) {
 async function getSong(request, env, songId) {
   const user = await requireUser(request, env);
   const song = await env.DB.prepare(`
-    SELECT id, artist_id, title, lyrics, status, created_at, updated_at
+    SELECT id, artist_id, title, lyrics, status, category, created_at, updated_at
     FROM songs WHERE id = ?
   `).bind(songId).first();
   if (!song) throw new AppError("Música não encontrada.", 404);
@@ -753,16 +755,18 @@ async function updateSong(request, env, songId) {
   const title = String(body.title || "").trim();
   const lyrics = String(body.lyrics || "");
   const status = String(body.status || "rascunho");
+  const category = String(body.category || "single");
   if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
   if (lyrics.length > 30000) throw new AppError("A letra deve ter no máximo 30.000 caracteres.");
   if (!["rascunho", "em_producao", "lancada"].includes(status)) throw new AppError("Status inválido.");
+  if (!["single", "ep", "album", "projeto"].includes(category)) throw new AppError("Categoria inválida.");
   await env.DB.prepare(`
-    UPDATE songs SET title = ?, lyrics = ?, status = ?,
+    UPDATE songs SET title = ?, lyrics = ?, status = ?, category = ?,
       updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
     WHERE id = ?
-  `).bind(title, lyrics, status, songId).run();
+  `).bind(title, lyrics, status, category, songId).run();
   const song = await env.DB.prepare(`
-    SELECT id, artist_id, title, lyrics, status, created_at, updated_at
+    SELECT id, artist_id, title, lyrics, status, category, created_at, updated_at
     FROM songs WHERE id = ?
   `).bind(songId).first();
   return send({ ok: true, song });
