@@ -12,7 +12,7 @@ Não afirme que renderizou ou editou um arquivo se isso não foi realmente feito
 const CONFIG = {
   origin: "https://elite-entertermaint.hidrav011.workers.dev",
   sessionDays: 7,
-  passwordIterations: 310000,
+  passwordIterations: 100000,
   maxBodySize: 30000,
   maxPromptSize: 20000,
   loginWindow: 15 * 60,
@@ -132,38 +132,26 @@ function encodeBase64(bytes) {
 }
 
 async function hashPassword(password, salt = randomToken()) {
-  let key;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
 
-  try {
-    key = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(password),
-      { name: "PBKDF2" },
-      false,
-      ["deriveBits"]
-    );
-  } catch (error) {
-    throw new Error(`importKey: ${error?.name || "Error"} - ${error?.message || "sem detalhes"}`);
-  }
+  const result = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: new TextEncoder().encode(salt),
+      iterations: CONFIG.passwordIterations,
+      hash: "SHA-256"
+    },
+    key,
+    256
+  );
 
-  let result;
-
-  try {
-    result = await crypto.subtle.deriveBits(
-      {
-        name: "PBKDF2",
-        salt: new TextEncoder().encode(salt),
-        iterations: CONFIG.passwordIterations,
-        hash: "SHA-256"
-      },
-      key,
-      256
-    );
-  } catch (error) {
-    throw new Error(`deriveBits: ${error?.name || "Error"} - ${error?.message || "sem detalhes"}`);
-  }
-
-  return `pbkdf2${salt}${encodeBase64(result)}`;
+  return `pbkdf2$${salt}$${encodeBase64(result)}`;
 }
 
 async function verifyPassword(password, stored) {
@@ -404,8 +392,7 @@ async function setupAdmin(request, env) {
     passwordHash = await hashPassword(password);
   } catch (error) {
     console.error("Falha no cadastro ELITE:", setupStage, error);
-    const diagnostic = String(error?.message || "erro sem detalhes").slice(0, 180);
-    throw new AppError(`Falha interna no cadastro (etapa: geracao_da_senha; detalhe: ${diagnostic}).`, 500);
+    throw new AppError("Não foi possível concluir o cadastro. Tente novamente.", 500);
   }
 
   setupStage = "gravacao_no_banco";
