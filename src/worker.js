@@ -520,6 +520,13 @@ async function logout(request, env) {
 
 async function assistant(request, env) {
   checkOrigin(request);
+  requireDB(env);
+
+  const user = await currentUser(request, env);
+
+  if (!user) {
+    throw new AppError("Faça login para usar a assistente ELITE.", 401);
+  }
 
   if (!env.GEMINI_API_KEY) {
     throw new AppError("Serviço de IA não configurado.", 503);
