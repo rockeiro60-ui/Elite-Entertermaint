@@ -1134,7 +1134,7 @@ async function createCareerItem(request, env) {
   if (!["meta", "tarefa", "lancamento", "reuniao", "prazo"].includes(itemType)) throw new AppError("Tipo de planejamento inválido.");
   if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
   if (description.length > 5000) throw new AppError("As observações devem ter no máximo 5.000 caracteres.");
-  if (dueDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)) throw new AppError("Informe uma data válida.");
+  if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) throw new AppError("Informe uma data válida.");
   const id = crypto.randomUUID();
   await env.DB.prepare(`
     INSERT INTO career_items (id, artist_id, item_type, title, description, due_date, status, created_by)
@@ -1948,7 +1948,7 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
-      const careerItemMatch = path.match(/^\\/api\\/career\\/([^/]+)$/);
+      const careerItemMatch = path.match(/^\/api\/career\/([^/]+)$/);
       if (careerItemMatch) {
         const itemId = decodeURIComponent(careerItemMatch[1]);
         if (method === "PUT") return await updateCareerItem(request, env, itemId);
