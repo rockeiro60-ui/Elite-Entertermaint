@@ -562,21 +562,8 @@ async function updateOwnAccount(request, env) {
   const user = await requireUser(request, env);
   checkOrigin(request);
   const body = await readBody(request);
-  const currentPassword = String(body.current_password || "");
   const newEmail = String(body.email || "").trim().toLowerCase();
   const newPassword = String(body.new_password || "");
-
-  if (!currentPassword || currentPassword.length > 128) {
-    throw new AppError("Informe sua senha atual para confirmar as alterações.");
-  }
-
-  const record = await env.DB.prepare(`
-    SELECT password_hash FROM users WHERE id = ?
-  `).bind(user.id).first();
-
-  if (!record || !(await verifyPassword(currentPassword, record.password_hash))) {
-    throw new AppError("Senha atual incorreta.", 401);
-  }
 
   const emailChanged = newEmail !== user.email;
   const passwordChanged = newPassword.length > 0;
@@ -587,7 +574,7 @@ async function updateOwnAccount(request, env) {
 
   if (emailChanged && (
     newEmail.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)
+    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(newEmail)
   )) {
     throw new AppError("Informe um novo e-mail válido.");
   }
@@ -603,14 +590,22 @@ async function updateOwnAccount(request, env) {
     if (existing) throw new AppError("Este e-mail já está sendo usado por outra conta.", 409);
   }
 
-  const newHash = passwordChanged ? await hashPassword(newPassword) : record.password_hash;
+  const newHash = passwordChanged ? await hashPassword(newPassword) : undefined;
 
   try {
-    await env.DB.prepare(`
-      UPDATE users
-      SET email = ?, password_hash = ?
-      WHERE id = ?
-    `).bind(newEmail, newHash, user.id).run();
+    if (passwordChanged && emailChanged) {
+      await env.DB.prepare(
+        "UPDATE users SET email = ?, password_hash = ? WHERE id = ?"
+      ).bind(newEmail, newHash, user.id).run();
+    } else if (passwordChanged) {
+      await env.DB.prepare(
+        "UPDATE users SET password_hash = ? WHERE id = ?"
+      ).bind(newHash, user.id).run();
+    } else {
+      await env.DB.prepare(
+        "UPDATE users SET email = ? WHERE id = ?"
+      ).bind(newEmail, user.id).run();
+    }
   } catch (error) {
     console.error("Falha ao atualizar credenciais ELITE:", error);
     throw new AppError("Não foi possível atualizar os dados. Verifique se o e-mail já está em uso.", 409);
@@ -631,7 +626,6 @@ async function updateOwnAccount(request, env) {
     user: { id: user.id, name: user.name, email: newEmail, role: user.role, artist_id: user.artist_id }
   });
 }
-
 
 async function requireUser(request, env) {
   requireDB(env);
