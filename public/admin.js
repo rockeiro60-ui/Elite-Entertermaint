@@ -374,6 +374,48 @@
     finally { button.disabled = false; }
   });
 
+  const spotifyMetricsForm = document.getElementById("spotifyMetricsForm");
+  const spotifyMetricsStatus = document.getElementById("spotifyMetricsStatus");
+  const spotifyMetricsHistory = document.getElementById("spotifyMetricsHistory");
+  const spotifyMetricFields = ["monthly_listeners","followers","streams_28d","listeners_28d","saves_28d","playlist_adds_28d"];
+  const spotifyMetricLabels = {monthly_listeners:"Ouvintes mensais",followers:"Seguidores",streams_28d:"Reproduções (28 dias)",listeners_28d:"Ouvintes (28 dias)",saves_28d:"Salvamentos (28 dias)",playlist_adds_28d:"Adições a playlists (28 dias)"};
+  async function loadSpotifyMetrics() {
+    const artistId = profileSelect.value;
+    spotifyMetricsForm.reset();
+    spotifyMetricsForm.querySelectorAll("input,textarea,button").forEach(field => field.disabled = !artistId);
+    spotifyMetricsForm.elements.namedItem("source").value = "Spotify for Artists";
+    spotifyMetricsHistory.innerHTML = "";
+    if (!artistId) { spotifyMetricsStatus.textContent = "Selecione um artista na ficha acima para carregar os registros."; return; }
+    spotifyMetricsStatus.textContent = "Carregando histórico de métricas...";
+    try {
+      const data = await request("/api/admin/artists/" + encodeURIComponent(artistId) + "/spotify-metrics");
+      const records = data.metrics || [];
+      spotifyMetricsHistory.innerHTML = records.length ? records.map(record => {
+        const metrics = spotifyMetricFields.filter(field => record[field] !== null && record[field] !== undefined).map(field => '<div><small>'+spotifyMetricLabels[field]+'</small><strong>'+Number(record[field]).toLocaleString("pt-BR")+'</strong></div>').join("");
+        return '<article class="spotify-metric-record"><header><strong>'+escapeHtml(record.metric_date.split("-").reverse().join("/"))+'</strong><small>'+escapeHtml(record.source || "Fonte não informada")+'</small></header><div class="spotify-metric-values">'+metrics+'</div>'+(record.notes?'<p>'+escapeHtml(record.notes)+'</p>':'')+'</article>';
+      }).join("") : '<p class="muted">Ainda não há registros de métricas para este artista.</p>';
+      spotifyMetricsStatus.textContent = records.length + " registro(s) encontrado(s). Dados históricos informados manualmente.";
+    } catch (error) { spotifyMetricsStatus.textContent = error.message; }
+  }
+  profileSelect.addEventListener("change", loadSpotifyMetrics);
+  spotifyMetricsForm.querySelectorAll("input,textarea,button").forEach(field => field.disabled = true);
+  spotifyMetricsForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const artistId = profileSelect.value;
+    if (!artistId) return;
+    const button = spotifyMetricsForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    spotifyMetricsStatus.textContent = "Salvando registro...";
+    try {
+      const payload = {};
+      ["metric_date","source","notes",...spotifyMetricFields].forEach(field => { payload[field] = spotifyMetricsForm.elements.namedItem(field).value; });
+      await request("/api/admin/artists/" + encodeURIComponent(artistId) + "/spotify-metrics", { method:"POST", body:JSON.stringify(payload) });
+      spotifyMetricsStatus.textContent = "Registro de métricas salvo.";
+      await loadSpotifyMetrics();
+    } catch (error) { spotifyMetricsStatus.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
 
   const artistsNav = document.querySelector('[data-view="artists"]');
   const artistRosterGrid = document.getElementById("artistRosterGrid");
