@@ -63,6 +63,7 @@
       <button class="nav" data-view="styles">◈ <span>Estilos visuais</span></button>
       <button class="nav" data-view="projects">▦ <span>Projetos e histórico</span></button>
       <button class="nav" data-view="favorites">☆ <span>Favoritos</span></button>
+      <button class="nav artist-only" data-view="artist-memory" hidden>✧ <span>Minha memória</span></button>
       <button class="nav admin-only" data-view="admin" hidden>⚙ <span>Administração</span></button>
     </nav>
 
@@ -253,6 +254,26 @@
     </section>
 
 
+    <section id="view-artist-memory" class="view artist-only" hidden>
+      <div class="panel memory-panel">
+        <div class="eyebrow orange">PERFIL DO ARTISTA</div>
+        <h2>Minha memória artística</h2>
+        <p class="muted">Aqui ficam as informações permanentes que a IA usa para conhecer sua identidade, seu estilo e suas preferências. Somente você pode acessar a memória vinculada à sua conta.</p>
+        <form id="artistMemoryFactForm" class="admin-form memory-form">
+          <label for="artistMemoryCategory">Categoria</label>
+          <input id="artistMemoryCategory" maxlength="80" required placeholder="Ex.: Nome artístico, estilo musical, referências">
+          <label for="artistMemoryValue">Informação</label>
+          <textarea id="artistMemoryValue" maxlength="1000" rows="3" required placeholder="Digite uma informação importante sobre seu trabalho artístico"></textarea>
+          <div class="memory-actions">
+            <button class="primary" type="submit">Adicionar informação</button>
+            <button id="artistMemoryCancelEdit" type="button" hidden>Cancelar edição</button>
+          </div>
+        </form>
+        <p id="artistMemoryStatus" class="muted" role="status" aria-live="polite"></p>
+        <div id="artistMemoryFacts" class="admin-list"><p class="muted">Carregando sua memória...</p></div>
+      </div>
+    </section>
+
     <section id="view-admin" class="view">
       <div class="section-head">
         <div><div class="eyebrow orange">CONTROLE DA PLATAFORMA</div><h2>Painel administrativo</h2><p class="muted">Gerencie artistas e contas com acesso individual.</p></div>
@@ -312,5 +333,6 @@
   <script src="/app.js"></script>
   <script src="/auth.js"></script>
   <script src="/admin.js"></script>
+  <script src="/artist-memory.js"></script>
 </body>
 </html>
