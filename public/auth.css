@@ -1,0 +1,22 @@
+.auth-screen[hidden], [hidden] { display: none !important; }
+html.auth-required, html.auth-required body { min-height: 100%; }
+html.auth-required body { overflow: hidden; }
+html.auth-required .sidebar, html.auth-required .main { display: none !important; }
+.auth-screen { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 0%, #24170f 0%, #090909 58%); color: #f4f1ec; font-family: Inter, ui-sans-serif, system-ui, Arial, sans-serif; }
+.auth-card { width: min(100%, 430px); padding: 34px; border: 1px solid #3b2b20; border-radius: 16px; background: rgba(18,18,18,.97); box-shadow: 0 24px 80px rgba(0,0,0,.55); }
+.auth-brand { margin-bottom: 28px; color: #f0782d; font-size: 12px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; }
+.auth-card h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.03em; }
+.auth-subtitle { margin: 0 0 24px; color: #a19c94; font-size: 13px; }
+.auth-card label { display: block; margin: 15px 0 6px; color: #c8c0b7; font-size: 12px; }
+.auth-card input { width: 100%; background: #090909; color: #f4f1ec; border: 1px solid #39332d; border-radius: 7px; padding: 12px 13px; font: inherit; outline: none; }
+.auth-card input:focus { border-color: #f0782d; }
+.auth-submit { width: 100%; margin-top: 22px; border: 0; border-radius: 7px; padding: 13px; background: #f0782d; color: #160e08; font-weight: 800; cursor: pointer; }
+.auth-submit:disabled { opacity: .6; cursor: wait; }
+.auth-link { margin-top: 17px; padding: 0; border: 0; background: transparent; color: #d9a078; cursor: pointer; font-size: 12px; }
+.auth-status { min-height: 20px; margin: 14px 0 0; color: #a9bda7; font-size: 12px; }
+.auth-status.error { color: #ff8d82; }
+#authUserActions { display: flex; align-items: center; gap: 12px; }
+#signedInUser { color: #aaa39a; font-size: 11px; }
+#logoutButton { border: 1px solid #4a382b; border-radius: 6px; background: #20170f; color: #e5b18c; padding: 7px 11px; cursor: pointer; font-size: 11px; }
+#logoutButton:disabled { opacity: .6; }
+@media(max-width:560px) { .auth-card { padding: 25px 21px; } }
