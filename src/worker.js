@@ -807,6 +807,138 @@ REGRAS OBRIGATÓRIAS:
   return send({ answer, department: { id: department.id, name: department.name }, model: "gemini-3.5-flash-lite" });
 }
 
+
+async function requireProposalApprover(request, env) {
+  const user = await requireUser(request, env);
+  const approver = await env.DB.prepare(`
+    SELECT user_id
+    FROM department_proposal_approvers
+    WHERE user_id = ? AND enabled = 1
+  `).bind(user.id).first();
+  if (!approver) throw new AppError("Somente os fundadores autorizados podem decidir sobre propostas.", 403);
+  return user;
+}
+
+async function listDepartmentProposals(request, env) {
+  const user = await requireUser(request, env);
+  const approver = await env.DB.prepare(
+    "SELECT user_id FROM department_proposal_approvers WHERE user_id = ? AND enabled = 1"
+  ).bind(user.id).first();
+  const result = approver
+    ? await env.DB.prepare(`
+        SELECT p.*, u.name AS creator_name, r.name AS reviewer_name
+        FROM department_proposals p
+        JOIN users u ON u.id = p.created_by
+        LEFT JOIN users r ON r.id = p.reviewed_by
+        ORDER BY p.created_at DESC
+        LIMIT 100
+      `).all()
+    : await env.DB.prepare(`
+        SELECT p.*, u.name AS creator_name, r.name AS reviewer_name
+        FROM department_proposals p
+        JOIN users u ON u.id = p.created_by
+        LEFT JOIN users r ON r.id = p.reviewed_by
+        WHERE p.created_by = ?
+        ORDER BY p.created_at DESC
+        LIMIT 100
+      `).bind(user.id).all();
+  return send({ proposals: result.results || [], can_decide: Boolean(approver) });
+}
+
+async function createDepartmentProposal(request, env) {
+  checkOrigin(request);
+  const user = await requireUser(request, env);
+  const body = await readBody(request);
+  const departmentId = String(body.department_id || "").trim();
+  const title = String(body.title || "").trim();
+  const description = String(body.description || "").trim();
+  if (!DEPARTMENT_AGENTS.some(item => item.id === departmentId)) throw new AppError("Departamento inválido.");
+  if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
+  if (!description || description.length > 12000) throw new AppError("Informe a descrição da proposta (até 12.000 caracteres).");
+  const id = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(`
+      INSERT INTO department_proposals (id, department_id, title, description, created_by)
+      VALUES (?, ?, ?, ?, ?)
+    `).bind(id, departmentId, title, description, user.id),
+    env.DB.prepare(`
+      INSERT INTO department_proposal_history (id, proposal_id, actor_user_id, action, note)
+      VALUES (?, ?, ?, 'submitted', '')
+    `).bind(crypto.randomUUID(), id, user.id)
+  ]);
+  const proposal = await env.DB.prepare(`
+    SELECT p.*, u.name AS creator_name
+    FROM department_proposals p JOIN users u ON u.id = p.created_by
+    WHERE p.id = ?
+  `).bind(id).first();
+  return send({ ok: true, proposal }, 201);
+}
+
+async function getDepartmentProposal(request, env, proposalId) {
+  const user = await requireUser(request, env);
+  const approver = await env.DB.prepare(
+    "SELECT user_id FROM department_proposal_approvers WHERE user_id = ? AND enabled = 1"
+  ).bind(user.id).first();
+  const proposal = await env.DB.prepare(`
+    SELECT p.*, u.name AS creator_name, r.name AS reviewer_name
+    FROM department_proposals p
+    JOIN users u ON u.id = p.created_by
+    LEFT JOIN users r ON r.id = p.reviewed_by
+    WHERE p.id = ?
+  `).bind(proposalId).first();
+  if (!proposal || (!approver && proposal.created_by !== user.id)) {
+    throw new AppError("Proposta não encontrada.", 404);
+  }
+  const history = await env.DB.prepare(`
+    SELECT h.*, u.name AS actor_name
+    FROM department_proposal_history h
+    JOIN users u ON u.id = h.actor_user_id
+    WHERE h.proposal_id = ?
+    ORDER BY h.created_at ASC, h.id ASC
+  `).bind(proposalId).all();
+  return send({ proposal, history: history.results || [], can_decide: Boolean(approver) });
+}
+
+async function decideDepartmentProposal(request, env, proposalId) {
+  checkOrigin(request);
+  const user = await requireProposalApprover(request, env);
+  const body = await readBody(request);
+  const action = String(body.action || "").trim();
+  const note = String(body.note || "").trim();
+  const statusByAction = {
+    approve: "approved",
+    reject: "rejected",
+    request_changes: "changes_requested"
+  };
+  const nextStatus = statusByAction[action];
+  if (!nextStatus) throw new AppError("Decisão inválida.");
+  if (note.length > 4000) throw new AppError("A observação deve ter até 4.000 caracteres.");
+  if (action !== "approve" && !note) throw new AppError("Informe o motivo da decisão.");
+  const update = await env.DB.prepare(`
+    UPDATE department_proposals
+    SET status = ?, reviewed_by = ?, review_note = ?,
+        reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ? AND status = 'pending'
+  `).bind(nextStatus, user.id, note, proposalId).run();
+  if (!update.meta || update.meta.changes !== 1) {
+    const exists = await env.DB.prepare("SELECT id, status FROM department_proposals WHERE id = ?").bind(proposalId).first();
+    if (!exists) throw new AppError("Proposta não encontrada.", 404);
+    throw new AppError("Esta proposta já recebeu uma decisão. Atualize a lista para conferir o status.", 409);
+  }
+  await env.DB.prepare(`
+    INSERT INTO department_proposal_history (id, proposal_id, actor_user_id, action, note)
+    VALUES (?, ?, ?, ?, ?)
+  `).bind(crypto.randomUUID(), proposalId, user.id, action === "approve" ? "approved" : action === "reject" ? "rejected" : "changes_requested", note).run();
+  const proposal = await env.DB.prepare(`
+    SELECT p.*, u.name AS creator_name, r.name AS reviewer_name
+    FROM department_proposals p
+    JOIN users u ON u.id = p.created_by
+    LEFT JOIN users r ON r.id = p.reviewed_by
+    WHERE p.id = ?
+  `).bind(proposalId).first();
+  return send({ ok: true, proposal });
+}
+
 async function adminDashboard(request, env) {
   await requireAdmin(request, env);
   const [artists, users] = await Promise.all([
@@ -1563,6 +1695,24 @@ export default {
       const departmentChatMatch = path.match(/^\/api\/departments\/([^/]+)\/chat$/);
       if (departmentChatMatch) {
         return await departmentChat(request, env, decodeURIComponent(departmentChatMatch[1]));
+      }
+
+      if (path === "/api/proposals") {
+        if (method === "GET") return await listDepartmentProposals(request, env);
+        if (method === "POST") return await createDepartmentProposal(request, env);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      const proposalDecisionMatch = path.match(/^\\/api\\/proposals\\/([^/]+)\\/decision$/);
+      if (proposalDecisionMatch) {
+        if (method !== "POST") throw new AppError("Método não permitido.", 405);
+        return await decideDepartmentProposal(request, env, decodeURIComponent(proposalDecisionMatch[1]));
+      }
+
+      const proposalMatch = path.match(/^\\/api\\/proposals\\/([^/]+)$/);
+      if (proposalMatch) {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        return await getDepartmentProposal(request, env, decodeURIComponent(proposalMatch[1]));
       }
 
       if (path === "/api/departments") {
