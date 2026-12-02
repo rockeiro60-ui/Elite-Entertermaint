@@ -820,7 +820,7 @@ async function updateArtistFacts(artistId, prompt, env) {
     if (/^(estilo musical|g[eê]nero musical|g[eê]neros musicais)$/.test(category)) return "estilo musical";
     if (/^(identidade visual|cores? da identidade visual)$/.test(category)) return "identidade visual";
     if (/^nome art[ií]stico$/.test(category)) return "nome artistico";
-    return category.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+    return category.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   };
 
   const merged = new Map();
