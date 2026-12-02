@@ -797,7 +797,8 @@ async function ensureSpotifyDailyMetricsTable(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS spotify_daily_metrics (
       id TEXT PRIMARY KEY, artist_id TEXT NOT NULL, metric_date TEXT NOT NULL,
-      listeners INTEGER, streams INTEGER, followers INTEGER, saves INTEGER, playlist_adds INTEGER,
+      listeners INTEGER, monthly_listeners INTEGER, monthly_active_listeners INTEGER, super_listeners INTEGER,
+      streams INTEGER, followers INTEGER, saves INTEGER, playlist_adds INTEGER,
       source TEXT NOT NULL DEFAULT 'Spotify for Artists CSV',
       created_by TEXT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(artist_id, metric_date),
@@ -813,7 +814,7 @@ async function listSpotifyDailyMetrics(request, env, artistId) {
   const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
   if (!artist) throw new AppError("Artista não encontrado.", 404);
   const result = await env.DB.prepare(
-    "SELECT metric_date, listeners, streams, followers, saves, playlist_adds, source, created_at FROM spotify_daily_metrics WHERE artist_id = ? ORDER BY metric_date DESC LIMIT 90"
+    "SELECT metric_date, listeners, monthly_listeners, monthly_active_listeners, super_listeners, streams, followers, saves, playlist_adds, source, created_at FROM spotify_daily_metrics WHERE artist_id = ? ORDER BY metric_date DESC LIMIT 90"
   ).bind(artistId).all();
   return send({ metrics: result.results || [] });
 }
@@ -829,7 +830,7 @@ async function importSpotifyCsvMetrics(request, env, artistId) {
     throw new AppError("O CSV precisa conter de 1 a 500 linhas válidas.");
   }
   const source = String(body.source || "Spotify for Artists CSV").trim().slice(0,120) || "Spotify for Artists CSV";
-  const allowed = ["listeners","streams","followers","saves","playlist_adds"];
+  const allowed = ["listeners","monthly_listeners","monthly_active_listeners","super_listeners","streams","followers","saves","playlist_adds"];
   let imported = 0;
   for (const row of body.rows) {
     const date = String(row.date || "").trim();
@@ -849,16 +850,19 @@ async function importSpotifyCsvMetrics(request, env, artistId) {
     if (!hasValue) continue;
     await env.DB.prepare(`
       INSERT INTO spotify_daily_metrics
-        (id, artist_id, metric_date, listeners, streams, followers, saves, playlist_adds, source, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, artist_id, metric_date, listeners, monthly_listeners, monthly_active_listeners, super_listeners, streams, followers, saves, playlist_adds, source, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(artist_id, metric_date) DO UPDATE SET
         listeners = COALESCE(excluded.listeners, spotify_daily_metrics.listeners),
+        monthly_listeners = COALESCE(excluded.monthly_listeners, spotify_daily_metrics.monthly_listeners),
+        monthly_active_listeners = COALESCE(excluded.monthly_active_listeners, spotify_daily_metrics.monthly_active_listeners),
+        super_listeners = COALESCE(excluded.super_listeners, spotify_daily_metrics.super_listeners),
         streams = COALESCE(excluded.streams, spotify_daily_metrics.streams),
         followers = COALESCE(excluded.followers, spotify_daily_metrics.followers),
         saves = COALESCE(excluded.saves, spotify_daily_metrics.saves),
         playlist_adds = COALESCE(excluded.playlist_adds, spotify_daily_metrics.playlist_adds),
         source = excluded.source, created_by = excluded.created_by, created_at = CURRENT_TIMESTAMP
-    `).bind(crypto.randomUUID(), artistId, date, values.listeners, values.streams, values.followers, values.saves, values.playlist_adds, source, user.id).run();
+    `).bind(crypto.randomUUID(), artistId, date, values.listeners, values.monthly_listeners, values.monthly_active_listeners, values.super_listeners, values.streams, values.followers, values.saves, values.playlist_adds, source, user.id).run();
     imported++;
   }
   if (!imported) throw new AppError("Não encontrei linhas com data e indicadores reconhecidos. Confira o CSV exportado pelo Spotify for Artists.");
@@ -873,7 +877,7 @@ async function analyzeSpotifyWeekly(request, env, artistId) {
   const artist = await env.DB.prepare("SELECT id, name FROM artists WHERE id = ?").bind(artistId).first();
   if (!artist) throw new AppError("Artista não encontrado.", 404);
   const result = await env.DB.prepare(
-    "SELECT metric_date, listeners, streams, followers, saves, playlist_adds FROM spotify_daily_metrics WHERE artist_id = ? ORDER BY metric_date DESC LIMIT 30"
+    "SELECT metric_date, listeners, monthly_listeners, monthly_active_listeners, super_listeners, streams, followers, saves, playlist_adds FROM spotify_daily_metrics WHERE artist_id = ? ORDER BY metric_date DESC LIMIT 30"
   ).bind(artistId).all();
   const rows = result.results || [];
   if (rows.length < 2) throw new AppError("Importe dados de pelo menos duas datas para gerar uma análise comparativa.");
@@ -881,7 +885,7 @@ async function analyzeSpotifyWeekly(request, env, artistId) {
   const latestTime = Date.parse(latest.metric_date + "T00:00:00Z");
   const previous = rows.slice(1).find(row => Math.abs((latestTime - Date.parse(row.metric_date + "T00:00:00Z")) / 86400000 - 7) <= 2);
   if (!previous) throw new AppError("Ainda não há uma captura de aproximadamente 7 dias antes. Importe o CSV da próxima semana para liberar a comparação semanal.");
-  const labels = {listeners:"Ouvintes",streams:"Reproduções",followers:"Seguidores",saves:"Salvamentos",playlist_adds:"Adições a playlists"};
+  const labels = {listeners:"Ouvintes diários",monthly_listeners:"Ouvintes mensais",monthly_active_listeners:"Ouvintes ativos mensais",super_listeners:"Superouvintes",streams:"Reproduções",followers:"Seguidores",saves:"Salvamentos",playlist_adds:"Adições a playlists"};
   const comparison = {};
   for (const field of Object.keys(labels)) {
     const current = latest[field], prior = previous[field];
