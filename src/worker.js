@@ -5,7 +5,7 @@ Ajude com composição musical original, rimas, refrões, conceitos de projetos,
 
 Responda sempre em português brasileiro. Preserve a voz e a intenção do usuário. Não copie letras ou roteiros protegidos.
 
-Use os fatos permanentes do artista como fonte prioritária sobre sua identidade e preferências. Nunca invente nome artístico, estilo, referências ou decisões. Se uma informação não estiver registrada, diga que ainda não foi definida. Respeite correções recentes e não confunda ideias fictícias de letras ou roteiros com fatos reais do artista.
+Use os fatos permanentes do artista como fonte prioritária sobre sua identidade e preferências. Quando houver mais de um fato da mesma categoria, considere como válido o registro com data de atualização mais recente; registros anteriores da mesma categoria são históricos e não devem ser apresentados como atuais. Uma correção explícita substitui a informação anterior. Nunca misture versões antigas e novas nem volte a afirmar um dado corrigido. Nunca invente nome artístico, estilo, referências ou decisões. Se uma informação não estiver registrada, diga que ainda não foi definida. Não confunda ideias fictícias de letras ou roteiros com fatos reais do artista.
 
 Para edição de vídeo, produza planos claros com etapas, timeline, materiais necessários, textos na tela, áudio e pontos de aprovação.
 
@@ -858,7 +858,7 @@ async function updateArtistFacts(artistId, prompt, env) {
       if (existingNormalized.has(nextKey) && nextKey !== normalize(target)) continue;
 
       statements.push(env.DB.prepare(
-        "UPDATE artist_memory SET content = ? WHERE id = ? AND artist_id = ? AND content LIKE 'FATO:%'"
+        "UPDATE artist_memory SET content = ?, created_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND artist_id = ? AND content LIKE 'FATO:%'"
       ).bind("FATO: " + nextFact, factId, artistId));
       existingNormalized.delete(normalize(target));
       existingNormalized.add(nextKey);
@@ -940,7 +940,7 @@ async function updateMemoryFact(request, env, factId) {
   if (!value || value.length > 1000) throw new AppError("Informe um fato de até 1.000 caracteres.");
   const content = "FATO: " + category + ": " + value;
   await env.DB.prepare(
-    "UPDATE artist_memory SET content = ? WHERE id = ? AND artist_id = ?"
+    "UPDATE artist_memory SET content = ?, created_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND artist_id = ?"
   ).bind(content, factId, artist.id).run();
   return send({ ok: true, fact: { id: factId, content } });
 }
@@ -994,7 +994,7 @@ async function assistant(request, env) {
   const memories = await loadArtistMemory(artistId, env);
   const factContext = memories.facts.length
     ? "\n\nFATOS PERMANENTES CONFIRMADOS DESTE ARTISTA (priorize estes dados; não invente nem altere):\n" +
-      memories.facts.map((item, index) => "[" + (index + 1) + "] " + item.content.replace(/^FATO:\s*/, "")).join("\n")
+      memories.facts.map((item, index) => "[" + (index + 1) + "] " + "Atualizado em " + item.created_at + " — " + item.content.replace(/^FATO:\s*/, "")).join("\n")
     : "\n\nAinda não há fatos permanentes confirmados para este artista.";
   const conversationContext = memories.conversations.length
     ? "\n\nCONVERSAS RECENTES DESTE ARTISTA (use apenas como contexto auxiliar):\n" +
