@@ -792,6 +792,119 @@ async function createSpotifyMetrics(request, env, artistId) {
   return send({ ok: true, id });
 }
 
+
+async function ensureSpotifyDailyMetricsTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS spotify_daily_metrics (
+      id TEXT PRIMARY KEY, artist_id TEXT NOT NULL, metric_date TEXT NOT NULL,
+      listeners INTEGER, streams INTEGER, followers INTEGER, saves INTEGER, playlist_adds INTEGER,
+      source TEXT NOT NULL DEFAULT 'Spotify for Artists CSV',
+      created_by TEXT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(artist_id, metric_date),
+      FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE,
+      FOREIGN KEY (created_by) REFERENCES users(id)
+    )
+  `).run();
+}
+
+async function listSpotifyDailyMetrics(request, env, artistId) {
+  await requireAdmin(request, env);
+  await ensureSpotifyDailyMetricsTable(env);
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const result = await env.DB.prepare(
+    "SELECT metric_date, listeners, streams, followers, saves, playlist_adds, source, created_at FROM spotify_daily_metrics WHERE artist_id = ? ORDER BY metric_date DESC LIMIT 90"
+  ).bind(artistId).all();
+  return send({ metrics: result.results || [] });
+}
+
+async function importSpotifyCsvMetrics(request, env, artistId) {
+  checkOrigin(request);
+  const user = await requireAdmin(request, env);
+  await ensureSpotifyDailyMetricsTable(env);
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const body = await readBody(request);
+  if (!Array.isArray(body.rows) || !body.rows.length || body.rows.length > 500) {
+    throw new AppError("O CSV precisa conter de 1 a 500 linhas válidas.");
+  }
+  const source = String(body.source || "Spotify for Artists CSV").trim().slice(0,120) || "Spotify for Artists CSV";
+  const allowed = ["listeners","streams","followers","saves","playlist_adds"];
+  let imported = 0;
+  for (const row of body.rows) {
+    const date = String(row.date || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const values = {};
+    let hasValue = false;
+    for (const field of allowed) {
+      const raw = row[field];
+      if (raw === null || raw === undefined || raw === "") { values[field] = null; continue; }
+      const value = Number(raw);
+      if (!Number.isSafeInteger(value) || value < 0 || value > 1000000000000) {
+        throw new AppError("O CSV contém um indicador com valor inválido.");
+      }
+      values[field] = value;
+      hasValue = true;
+    }
+    if (!hasValue) continue;
+    await env.DB.prepare(`
+      INSERT INTO spotify_daily_metrics
+        (id, artist_id, metric_date, listeners, streams, followers, saves, playlist_adds, source, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(artist_id, metric_date) DO UPDATE SET
+        listeners = COALESCE(excluded.listeners, spotify_daily_metrics.listeners),
+        streams = COALESCE(excluded.streams, spotify_daily_metrics.streams),
+        followers = COALESCE(excluded.followers, spotify_daily_metrics.followers),
+        saves = COALESCE(excluded.saves, spotify_daily_metrics.saves),
+        playlist_adds = COALESCE(excluded.playlist_adds, spotify_daily_metrics.playlist_adds),
+        source = excluded.source, created_by = excluded.created_by, created_at = CURRENT_TIMESTAMP
+    `).bind(crypto.randomUUID(), artistId, date, values.listeners, values.streams, values.followers, values.saves, values.playlist_adds, source, user.id).run();
+    imported++;
+  }
+  if (!imported) throw new AppError("Não encontrei linhas com data e indicadores reconhecidos. Confira o CSV exportado pelo Spotify for Artists.");
+  return send({ ok: true, imported });
+}
+
+async function analyzeSpotifyWeekly(request, env, artistId) {
+  checkOrigin(request);
+  await requireAdmin(request, env);
+  await ensureSpotifyDailyMetricsTable(env);
+  if (!env.GEMINI_API_KEY) throw new AppError("Serviço de análise por IA não configurado.", 503);
+  const artist = await env.DB.prepare("SELECT id, name FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const result = await env.DB.prepare(
+    "SELECT metric_date, listeners, streams, followers, saves, playlist_adds FROM spotify_daily_metrics WHERE artist_id = ? ORDER BY metric_date DESC LIMIT 30"
+  ).bind(artistId).all();
+  const rows = result.results || [];
+  if (rows.length < 2) throw new AppError("Importe dados de pelo menos duas datas para gerar uma análise comparativa.");
+  const latest = rows[0];
+  const latestTime = Date.parse(latest.metric_date + "T00:00:00Z");
+  const previous = rows.slice(1).find(row => Math.abs((latestTime - Date.parse(row.metric_date + "T00:00:00Z")) / 86400000 - 7) <= 2) || rows[1];
+  const labels = {listeners:"Ouvintes",streams:"Reproduções",followers:"Seguidores",saves:"Salvamentos",playlist_adds:"Adições a playlists"};
+  const comparison = {};
+  for (const field of Object.keys(labels)) {
+    const current = latest[field], prior = previous[field];
+    if (current === null || current === undefined || prior === null || prior === undefined) continue;
+    comparison[field] = { label: labels[field], current, previous: prior, difference: current - prior, percent: prior === 0 ? null : Number((((current - prior) / prior) * 100).toFixed(2)) };
+  }
+  if (!Object.keys(comparison).length) throw new AppError("As datas importadas não possuem indicadores em comum para comparar.");
+  const prompt = "Analise os dados reais abaixo do artista " + artist.name + ". Compare a data mais recente (" + latest.metric_date + ") com a referência anterior (" + previous.metric_date + "). Dados: " + JSON.stringify(comparison) + ". Responda em português brasileiro, com resumo objetivo, o que cresceu, caiu ou ficou estável e 2 recomendações práticas. Não invente causas, não confunda correlação com causalidade e informe quando não houver base suficiente. Os valores são dados importados do Spotify for Artists.";
+  let upstream;
+  try {
+    upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method:"POST",
+      headers:{"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({model:"gemini-3.5-flash-lite",store:false,input:prompt}),
+      signal:AbortSignal.timeout(30000)
+    });
+  } catch { throw new AppError("Não foi possível conectar à IA para analisar os dados.", 502); }
+  const data = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) throw new AppError(upstream.status === 429 ? "A IA atingiu o limite temporário. Tente novamente mais tarde." : "A IA não conseguiu analisar os dados.", upstream.status === 429 ? 429 : 502);
+  const analysis = (data.steps || []).filter(step => step.type === "model_output").flatMap(step => step.content || []).filter(part => part.type === "text").map(part => part.text).join("\n");
+  if (!analysis) throw new AppError("A IA não retornou uma análise.", 502);
+  return send({ ok:true, latest_date:latest.metric_date, previous_date:previous.metric_date, comparison, analysis });
+}
+
 async function getAdminArtistProfile(request, env, artistId) {
   await requireAdmin(request, env);
   await ensureArtistProfilesTable(env);
@@ -1985,6 +2098,22 @@ export default {
         if (method === "GET") return await getAdminLeadershipProfile(request, env, userId);
         if (method === "PUT") return await updateAdminLeadershipProfile(request, env, userId);
         throw new AppError("Método não permitido.", 405);
+      }
+
+      const adminSpotifyImportMatch = path.match(/^\/api\/admin\/artists\/([^/]+)\/spotify-import$/);
+      if (adminSpotifyImportMatch) {
+        if (method !== "POST") throw new AppError("Método não permitido.", 405);
+        return await importSpotifyCsvMetrics(request, env, decodeURIComponent(adminSpotifyImportMatch[1]));
+      }
+      const adminSpotifyDailyMatch = path.match(/^\/api\/admin\/artists\/([^/]+)\/spotify-daily$/);
+      if (adminSpotifyDailyMatch) {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        return await listSpotifyDailyMetrics(request, env, decodeURIComponent(adminSpotifyDailyMatch[1]));
+      }
+      const adminSpotifyAnalysisMatch = path.match(/^\/api\/admin\/artists\/([^/]+)\/spotify-analysis$/);
+      if (adminSpotifyAnalysisMatch) {
+        if (method !== "POST") throw new AppError("Método não permitido.", 405);
+        return await analyzeSpotifyWeekly(request, env, decodeURIComponent(adminSpotifyAnalysisMatch[1]));
       }
 
       const adminSpotifyMetricsMatch = path.match(/^\/api\/admin\/artists\/([^/]+)\/spotify-metrics$/);
