@@ -736,17 +736,14 @@ async function saveArtistMemory(artistId, prompt, answer, env) {
 }
 
 async function updateArtistFacts(artistId, prompt, env) {
-  const current = await env.DB.prepare(`
-    SELECT content
-    FROM artist_memory
-    WHERE artist_id = ? AND content LIKE 'FATO:%'
-    ORDER BY created_at DESC
-    LIMIT 80
-  `).bind(artistId).all();
+  const current = await env.DB.prepare(
+    "SELECT id, content FROM artist_memory WHERE artist_id = ? AND content LIKE 'FATO:%' ORDER BY created_at DESC LIMIT 80"
+  ).bind(artistId).all();
 
-  const existingFacts = (current.results || []).map(item =>
-    item.content.replace(/^FATO:\s*/, "")
-  );
+  const existingFacts = (current.results || []).map(item => ({
+    id: item.id,
+    fact: item.content.replace(/^FATO:\s*/, "")
+  }));
 
   const extraction = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/interactions",
@@ -760,26 +757,21 @@ async function updateArtistFacts(artistId, prompt, env) {
         model: "gemini-3.5-flash-lite",
         store: false,
         system_instruction: [
-          "Você organiza a memória permanente de um artista para o ELITE Entertainment.",
-          "Extraia SOMENTE fatos novos ou correções afirmados explicitamente na mensagem MAIS RECENTE. Não reescreva, resuma, encurte ou repita fatos antigos que não foram mencionados nessa mensagem.",
-          "Use os fatos existentes apenas para entender o contexto e identificar qual fato está sendo corrigido. Nunca extraia fatos das respostas da ELITE.",
-          "Guarde apenas informações duradouras: nome artístico, identidade, gêneros e estilo, referências, preferências, coisas que não gosta, projetos, objetivos, decisões e correções.",
-          "Não transforme pedidos de criação, personagens, letras fictícias, exemplos ou hipóteses em fatos sobre o artista.",
-          "Não deduza informações. Preserve nomes, termos e detalhes importantes com fidelidade.",
-          "Se a mensagem corrigir um fato, retorne somente a versão corrigida desse fato. Se não trouxer fato duradouro novo ou correção, retorne uma lista vazia.",
-          "Cada item deve manter uma categoria clara antes dos dois-pontos, por exemplo: Estilo musical: trap melódico sombrio.",
-          "Responda SOMENTE com JSON válido no formato: {\"facts\":[\"Categoria: fato novo ou corrigido\"]}. Sem markdown ou explicações."
+          "Você organiza a memória permanente de um artista do ELITE Entertainment.",
+          "Analise somente a mensagem mais recente do artista e compare com os fatos permanentes existentes.",
+          "Registre apenas informações duradouras afirmadas claramente pelo artista: identidade, nome artístico, estilos, referências, preferências, aversões, projetos reais, objetivos, decisões e correções.",
+          "Não registre pedidos de criação como fatos. Letras, personagens, histórias, exemplos, hipóteses e ideias para conteúdo não são fatos pessoais, salvo declaração clara de que são reais.",
+          "Nunca extraia fatos das respostas da ELITE. Use os fatos existentes apenas para entender o contexto e identificar um fato exato que o artista queira corrigir ou apagar.",
+          "Use add para um fato novo e não duplique fatos existentes.",
+          "Use replace somente para uma correção ou atualização explícita. Copie em target o texto completo e exato do fato existente.",
+          "Use delete somente quando o artista pedir explicitamente para esquecer, apagar ou deixar de guardar um fato. Copie em target o texto completo e exato do fato existente.",
+          "Não substitua nem apague fatos por inferência ou mudança de assunto. Se não houver ação clara, retorne operations vazio.",
+          "Preserve nomes e detalhes. Não junte fatos independentes em um resumo.",
+          "Formato: {\"operations\":[{\"action\":\"add\",\"category\":\"Categoria\",\"value\":\"Fato\"},{\"action\":\"replace\",\"target\":\"Categoria: fato antigo\",\"category\":\"Categoria\",\"value\":\"Fato corrigido\"},{\"action\":\"delete\",\"target\":\"Categoria: fato existente\"}]}",
+          "Responda somente com JSON válido, sem markdown ou explicações."
         ].join("\n"),
         input: JSON.stringify({
-          fatos_existentes: existingFacts,
-          historico_de_conversas: (await env.DB.prepare(`
-            SELECT content FROM artist_memory
-            WHERE artist_id = ?
-              AND (content LIKE 'CONVERSA:%'
-                OR (content NOT LIKE 'FATO:%' AND content NOT LIKE 'CONVERSA:%'))
-            ORDER BY created_at DESC
-            LIMIT 30
-          `).bind(artistId).all()).results || [],
+          fatos_existentes: existingFacts.map(item => item.fact),
           mensagem_mais_recente_do_artista: String(prompt || "").slice(0, 6000)
         })
       }),
@@ -800,49 +792,82 @@ async function updateArtistFacts(artistId, prompt, env) {
     .join("\n")
     .trim();
 
-  const jsonText = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  const start = jsonText.indexOf("{");
-  const end = jsonText.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("Formato inválido na atualização da memória.");
+  const jsonText = raw;
+  const jsonStart = jsonText.indexOf("{");
+  const jsonEnd = jsonText.lastIndexOf("}");
+  if (jsonStart < 0 || jsonEnd <= jsonStart) throw new Error("Formato inválido na atualização da memória.");
 
-  const parsed = JSON.parse(jsonText.slice(start, end + 1));
-  if (!Array.isArray(parsed.facts)) throw new Error("Lista de fatos inválida.");
+  const parsed = JSON.parse(jsonText.slice(jsonStart, jsonEnd + 1));
+  if (!Array.isArray(parsed.operations)) throw new Error("Lista de operações da memória inválida.");
 
-  const facts = [...new Set(parsed.facts
-    .filter(fact => typeof fact === "string" && fact.trim())
-    .map(fact => fact.trim().slice(0, 500))
-  )].slice(0, 60);
+  const normalize = value => String(value || "")
+    .trim()
+    .toLocaleLowerCase("pt-BR")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ");
 
-  // Mescla por categoria: correções pontuais não apagam fatos não mencionados.
-  const categoryKey = value => {
-    const category = String(value).split(":")[0].trim().toLocaleLowerCase("pt-BR");
-    if (/^(refer[eê]ncias?|influ[eê]ncias?)$/.test(category)) return "referencias";
-    if (/^(estilo musical|g[eê]nero musical|g[eê]neros musicais)$/.test(category)) return "estilo musical";
-    if (/^(identidade visual|cores? da identidade visual)$/.test(category)) return "identidade visual";
-    if (/^nome art[ií]stico$/.test(category)) return "nome artistico";
-    return category.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  };
+  const byExactFact = new Map(existingFacts.map(item => [item.fact, item.id]));
+  const existingNormalized = new Set(existingFacts.map(item => normalize(item.fact)));
+  const usedTargets = new Set();
+  const statements = [];
+  let additions = 0;
 
-  const merged = new Map();
-  for (const fact of existingFacts) {
-    const key = categoryKey(fact);
-    if (key) merged.set(key, fact);
+  for (const operation of parsed.operations.slice(0, 10)) {
+    if (!operation || typeof operation !== "object") continue;
+
+    const action = String(operation.action || "").toLowerCase();
+    const target = typeof operation.target === "string" ? operation.target.trim() : "";
+
+    if (action === "add") {
+      const category = String(operation.category || "").trim();
+      const value = String(operation.value || "").trim();
+      if (!category || category.length > 80 || !value || value.length > 1000) continue;
+
+      const fact = category + ": " + value;
+      const key = normalize(fact);
+      if (existingNormalized.has(key)) continue;
+
+      existingNormalized.add(key);
+      statements.push(env.DB.prepare(
+        "INSERT INTO artist_memory (id, artist_id, content) VALUES (?, ?, ?)"
+      ).bind(crypto.randomUUID(), artistId, "FATO: " + fact));
+      additions++;
+      continue;
+    }
+
+    if ((action === "replace" || action === "delete") && byExactFact.has(target)) {
+      if (usedTargets.has(target)) continue;
+      usedTargets.add(target);
+      const factId = byExactFact.get(target);
+
+      if (action === "delete") {
+        statements.push(env.DB.prepare(
+          "DELETE FROM artist_memory WHERE id = ? AND artist_id = ? AND content LIKE 'FATO:%'"
+        ).bind(factId, artistId));
+        existingNormalized.delete(normalize(target));
+        continue;
+      }
+
+      const category = String(operation.category || "").trim();
+      const value = String(operation.value || "").trim();
+      if (!category || category.length > 80 || !value || value.length > 1000) continue;
+
+      const nextFact = category + ": " + value;
+      const nextKey = normalize(nextFact);
+      if (existingNormalized.has(nextKey) && nextKey !== normalize(target)) continue;
+
+      statements.push(env.DB.prepare(
+        "UPDATE artist_memory SET content = ? WHERE id = ? AND artist_id = ? AND content LIKE 'FATO:%'"
+      ).bind("FATO: " + nextFact, factId, artistId));
+      existingNormalized.delete(normalize(target));
+      existingNormalized.add(nextKey);
+    }
   }
-  for (const fact of facts) {
-    const key = categoryKey(fact);
-    if (key) merged.set(key, fact);
-  }
 
-  const finalFacts = [...merged.values()].slice(0, 60);
-  const statements = [
-    env.DB.prepare("DELETE FROM artist_memory WHERE artist_id = ? AND content LIKE 'FATO:%'").bind(artistId),
-    ...finalFacts.map(fact => env.DB.prepare(
-      "INSERT INTO artist_memory (id, artist_id, content) VALUES (?, ?, ?)"
-    ).bind(crypto.randomUUID(), artistId, "FATO: " + fact))
-  ];
-  await env.DB.batch(statements);
+  if (statements.length) await env.DB.batch(statements);
+  if (additions > 0) console.log("Novos fatos adicionados à memória:", additions);
 }
-
 
 async function resolveMemoryArtist(request, env, body = {}) {
   const user = await requireUser(request, env);
