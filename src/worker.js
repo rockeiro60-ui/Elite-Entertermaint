@@ -761,26 +761,27 @@ async function updateArtistFacts(artistId, prompt, env) {
         store: false,
         system_instruction: [
           "Você organiza a memória permanente de um artista para o ELITE Entertainment.",
-          "Atualize a lista usando SOMENTE informações explicitamente afirmadas pelo artista na mensagem mais recente, nos trechos PEDIDO DO ARTISTA das conversas anteriores ou nos fatos existentes. Nunca extraia fatos das respostas da ELITE.",
+          "Extraia SOMENTE fatos novos ou correções afirmados explicitamente na mensagem MAIS RECENTE. Não reescreva, resuma, encurte ou repita fatos antigos que não foram mencionados nessa mensagem.",
+          "Use os fatos existentes apenas para entender o contexto e identificar qual fato está sendo corrigido. Nunca extraia fatos das respostas da ELITE.",
           "Guarde apenas informações duradouras: nome artístico, identidade, gêneros e estilo, referências, preferências, coisas que não gosta, projetos, objetivos, decisões e correções.",
           "Não transforme pedidos de criação, personagens, letras fictícias, exemplos ou hipóteses em fatos sobre o artista.",
           "Não deduza informações. Preserve nomes, termos e detalhes importantes com fidelidade.",
-          "Se a mensagem corrigir um fato anterior, substitua o fato antigo pelo corrigido. Se for uma pergunta ou não trouxer fato duradouro novo, mantenha a lista como está.",
-          "Remova duplicatas e conflitos já resolvidos. Limite a 60 fatos curtos.",
-          "Responda SOMENTE com JSON válido no formato: {\"facts\":[\"Categoria: fato\"]}. Sem markdown ou explicações."
+          "Se a mensagem corrigir um fato, retorne somente a versão corrigida desse fato. Se não trouxer fato duradouro novo ou correção, retorne uma lista vazia.",
+          "Cada item deve manter uma categoria clara antes dos dois-pontos, por exemplo: Estilo musical: trap melódico sombrio.",
+          "Responda SOMENTE com JSON válido no formato: {\"facts\":[\"Categoria: fato novo ou corrigido\"]}. Sem markdown ou explicações."
         ].join("\n"),
         input: JSON.stringify({
           fatos_existentes: existingFacts,
-          conversas_anteriores_para_contexto: (await env.DB.prepare(`
+          historico_de_conversas: (await env.DB.prepare(`
             SELECT content FROM artist_memory
             WHERE artist_id = ?
-              AND content NOT LIKE 'FATO:%'
-              AND content NOT LIKE 'CONVERSA:%'
+              AND (content LIKE 'CONVERSA:%'
+                OR (content NOT LIKE 'FATO:%' AND content NOT LIKE 'CONVERSA:%'))
             ORDER BY created_at DESC
-            LIMIT 8
+            LIMIT 30
           `).bind(artistId).all()).results || [],
           mensagem_mais_recente_do_artista: String(prompt || "").slice(0, 6000)
-        })
+        }))
       }),
       signal: AbortSignal.timeout(20000)
     }
@@ -812,11 +813,30 @@ async function updateArtistFacts(artistId, prompt, env) {
     .map(fact => fact.trim().slice(0, 500))
   )].slice(0, 60);
 
-  if (!facts.length && existingFacts.length) return;
+  // Mescla por categoria: correções pontuais não apagam fatos não mencionados.
+  const categoryKey = value => {
+    const category = String(value).split(":")[0].trim().toLocaleLowerCase("pt-BR");
+    if (/^(refer[eê]ncias?|influ[eê]ncias?)$/.test(category)) return "referencias";
+    if (/^(estilo musical|g[eê]nero musical|g[eê]neros musicais)$/.test(category)) return "estilo musical";
+    if (/^(identidade visual|cores? da identidade visual)$/.test(category)) return "identidade visual";
+    if (/^nome art[ií]stico$/.test(category)) return "nome artistico";
+    return category.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+  };
 
+  const merged = new Map();
+  for (const fact of existingFacts) {
+    const key = categoryKey(fact);
+    if (key) merged.set(key, fact);
+  }
+  for (const fact of facts) {
+    const key = categoryKey(fact);
+    if (key) merged.set(key, fact);
+  }
+
+  const finalFacts = [...merged.values()].slice(0, 60);
   const statements = [
     env.DB.prepare("DELETE FROM artist_memory WHERE artist_id = ? AND content LIKE 'FATO:%'").bind(artistId),
-    ...facts.map(fact => env.DB.prepare(
+    ...finalFacts.map(fact => env.DB.prepare(
       "INSERT INTO artist_memory (id, artist_id, content) VALUES (?, ?, ?)"
     ).bind(crypto.randomUUID(), artistId, "FATO: " + fact))
   ];
