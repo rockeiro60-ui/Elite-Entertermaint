@@ -1,13 +1,20 @@
+
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#090909"><title>ELITE Entertainment</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <title>ELITE Entertainment</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><img src="/assets/rune-entertainment-original.jpeg" alt="Logo original RUNE Entertainment"><span>ELITE <b>Entertainment</b></span></div>
+    <div class="brand">
+      <img src="/assets/rune-entertainment-original.jpeg" alt="Logo ELITE Entertainment">
+      <span>ELITE <b>Entertainment</b></span>
+    </div>
+
     <nav id="nav">
       <button class="nav active" data-view="home">⌂ <span>Início</span></button>
       <button class="nav" data-view="assistant">✦ <span>Assistente IA</span></button>
@@ -18,35 +25,184 @@
       <button class="nav" data-view="projects">▦ <span>Projetos e histórico</span></button>
       <button class="nav" data-view="favorites">☆ <span>Favoritos</span></button>
     </nav>
-    <div class="side-foot">RUNE ENTERTAINMENT<br><small>Creative workspace</small></div>
+
+    <div class="side-foot">
+      ELITE ENTERTAINMENT<br>
+      <small>Creative workspace</small>
+    </div>
   </aside>
+
   <main class="main">
-    <header><div><div class="eyebrow">RUNE ENTERTAINMENT</div><h1 id="pageTitle">Painel inicial</h1></div><div class="status"><i></i> Ambiente privado · configuração pendente</div></header>
+    <header>
+      <div>
+        <div class="eyebrow">ELITE ENTERTAINMENT</div>
+        <h1 id="pageTitle">Painel inicial</h1>
+      </div>
+      <div class="status"><i></i> Ambiente privado · configuração pendente</div>
+    </header>
+
     <section id="view-home" class="view active">
-      <div class="hero"><div><div class="eyebrow orange">SEU ESTÚDIO CRIATIVO</div><h2>Ideias viram projetos.<br><em>Projetos viram realidade.</em></h2><p>Seu espaço de criação musical, desenvolvimento de conteúdo e planejamento de edição.</p><button class="primary" data-go="assistant">Conversar com a IA <span>→</span></button></div><div class="hero-mark">ELITE<br><small>ENTERTAINMENT</small></div></div>
-      <div class="section-head"><div><div class="eyebrow">WORKSPACE</div><h2>Seu espaço de trabalho</h2></div></div>
+      <div class="hero">
+        <div>
+          <div class="eyebrow orange">SEU ESTÚDIO CRIATIVO</div>
+          <h2>Ideias viram projetos.<br><em>Projetos viram realidade.</em></h2>
+          <p>Seu espaço de criação musical, desenvolvimento de conteúdo e planejamento de edição.</p>
+          <button class="primary" data-go="assistant">Conversar com a IA <span>→</span></button>
+        </div>
+        <div class="hero-mark">ELITE<br><small>ENTERTAINMENT</small></div>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">WORKSPACE</div>
+          <h2>Seu espaço de trabalho</h2>
+        </div>
+      </div>
+
       <div class="tiles">
         <button class="tile" data-go="assistant"><b>✦</b><strong>Assistente IA</strong><small>Ideias, roteiros e estratégias</small></button>
         <button class="tile" data-go="music"><b>♫</b><strong>Laboratório musical</strong><small>Letras, rimas e conceitos</small></button>
         <button class="tile" data-go="video"><b>▣</b><strong>Editor de vídeos</strong><small>Planeje e organize suas edições</small></button>
         <button class="tile" data-go="library"><b>▤</b><strong>Biblioteca</strong><small>Seus comandos de edição</small></button>
       </div>
-      <div class="notice"><b>Importante</b><p>Esta primeira versão organiza os comandos e conecta a IA para planejamento criativo. A edição/renderização física dos vídeos e o armazenamento em nuvem serão ativados após configurar os serviços de processamento e o banco de dados na Cloudflare.</p></div>
-    </section>
-    <section id="view-assistant" class="view">
-      <div class="panel"><div class="eyebrow orange">INTELIGÊNCIA CRIATIVA</div><h2>Assistente ELITE</h2><p class="muted">Uma IA central para música, vídeos, campanhas, ganchos e roteiros.</p>
-        <label for="mode">Área de trabalho</label><select id="mode"><option>Criação geral</option><option>Composição musical</option><option>Rimas e refrões</option><option>Ideias de vídeos</option><option>Ganchos e roteiros</option><option>Campanha de lançamento</option><option>Planejamento de edição</option><option>Revisão para Meta</option></select>
-        <label for="prompt">O que vamos criar?</label><textarea id="prompt" rows="6" placeholder="Descreva sua ideia, referência, música ou vídeo..."></textarea>
-        <div class="actions"><button class="primary" id="askAI">Enviar para IA →</button><span id="aiStatus" class="muted"></span></div><div id="answer" class="answer" hidden></div>
+
+      <div class="notice">
+        <b>Importante</b>
+        <p>Esta primeira versão organiza os comandos e conecta a IA para planejamento criativo. A edição/renderização física dos vídeos e o armazenamento em nuvem serão ativados após configurar os serviços de processamento e o banco de dados na Cloudflare.</p>
       </div>
     </section>
-    <section id="view-music" class="view"><div class="panel"><div class="eyebrow orange">MUSIC LAB</div><h2>Laboratório musical</h2><p class="muted">Desenvolva letras, rimas, refrões, conceitos e narrativas de projetos musicais.</p><div class="chips"><button data-mode="Composição musical">Escrever letra</button><button data-mode="Rimas e refrões">Encontrar rimas</button><button data-mode="Criação de refrão">Criar refrão</button><button data-mode="Conceito de álbum">Conceito de álbum</button></div><button class="primary" data-go="assistant">Começar criação →</button></div></section>
-    <section id="view-video" class="view"><div class="panel"><div class="eyebrow orange">VIDEO WORKFLOW</div><h2>Editor de vídeos</h2><p class="muted">Escolha um comando da biblioteca para montar o briefing da edição. A execução automática dos cortes, animações e renderização será conectada na etapa de processamento.</p><div class="video-steps"><span>01 · Comando</span><span>02 · Arquivos</span><span>03 · Plano</span><span>04 · Prévia</span><span>05 · Aprovação</span><span>06 · Renderização</span></div><button class="primary" data-go="library">Abrir biblioteca de comandos →</button></div></section>
-    <section id="view-library" class="view"><div class="section-head"><div><div class="eyebrow orange">VIDEO COMMANDS</div><h2>Biblioteca de comandos</h2><p class="muted">Comandos organizados a partir das instruções fornecidas.</p></div></div><div class="filters"><input id="search" placeholder="Buscar comando..."/><select id="category"><option value="all">Todas as categorias</option></select></div><div id="commands" class="command-grid"></div></section>
-    <section id="view-styles" class="view"><div class="eyebrow orange">VISUAL SYSTEM</div><h2>Estilos visuais</h2><div class="style-grid"><article><h3>Legendas</h3><ul><li><b>Impacto</b> — letra alta com contorno; palavra falada acende na cor de destaque.</li><li><b>Caixa na palavra</b> — caixa colorida corre de palavra em palavra.</li><li><b>Palavra gigante</b> — uma palavra por vez, enorme.</li><li><b>Pulso</b> — letra redonda; palavra falada cresce e muda de cor.</li><li><b>Fita</b> — frase numa fita preta inclinada.</li><li><b>Papelaria</b> — frase se escrevendo palavra por palavra.</li><li><b>Discreta</b> — legenda de TV, até duas linhas, sem animação.</li></ul></article><article><h3>Ganchos</h3><ul><li><b>Manchete</b> — título grande e segunda linha destacada.</li><li><b>Tarjas</b> — linhas em tarjas brancas e coloridas.</li><li><b>Balão</b> — balão de conversa.</li><li><b>Marca-texto</b> — letra de pincel sobre faixa de destaque.</li><li><b>Vidro escuro</b> — painel escuro translúcido.</li></ul></article><article><h3>Temas gerais</h3><ul><li>Escuro com laranja</li><li>Claro e leve (papelaria)</li><li>Azul-marinho (noite)</li></ul></article></div></section>
-    <section id="view-projects" class="view"><div class="panel"><div class="eyebrow orange">CLOUD WORKSPACE</div><h2>Projetos e histórico</h2><p class="muted">O salvamento permanente na nuvem depende da criação e conexão do banco D1. Até lá, esta versão não promete persistência entre dispositivos.</p><input id="projectName" placeholder="Nome do projeto"><textarea id="projectNotes" rows="4" placeholder="Anotações do projeto"></textarea><button class="primary" id="saveProject">Salvar rascunho neste navegador</button><div id="projectList"></div></div></section>
-    <section id="view-favorites" class="view"><div class="eyebrow orange">SAVED COMMANDS</div><h2>Favoritos</h2><div id="favoritesList" class="command-grid"></div></section>
-    <footer>ELITE Entertainment <span>·</span> RUNE Entertainment</footer>
+
+    <section id="view-assistant" class="view">
+      <div class="panel">
+        <div class="eyebrow orange">INTELIGÊNCIA CRIATIVA</div>
+        <h2>Assistente ELITE</h2>
+        <p class="muted">Uma IA central para música, vídeos, campanhas, ganchos e roteiros.</p>
+        <label for="mode">Área de trabalho</label>
+        <select id="mode">
+          <option>Criação geral</option>
+          <option>Composição musical</option>
+          <option>Rimas e refrões</option>
+          <option>Ideias de vídeos</option>
+          <option>Ganchos e roteiros</option>
+          <option>Campanha de lançamento</option>
+          <option>Planejamento de edição</option>
+          <option>Revisão para Meta</option>
+        </select>
+        <label for="prompt">O que vamos criar?</label>
+        <textarea id="prompt" rows="6" placeholder="Descreva sua ideia, referência, música ou vídeo..."></textarea>
+        <div class="actions">
+          <button class="primary" id="askAI">Enviar para IA →</button>
+          <span id="aiStatus" class="muted"></span>
+        </div>
+        <div id="answer" class="answer" hidden></div>
+      </div>
+    </section>
+
+    <section id="view-music" class="view">
+      <div class="panel">
+        <div class="eyebrow orange">MUSIC LAB</div>
+        <h2>Laboratório musical</h2>
+        <p class="muted">Desenvolva letras, rimas, refrões, conceitos e narrativas de projetos musicais.</p>
+        <div class="chips">
+          <button data-mode="Composição musical">Escrever letra</button>
+          <button data-mode="Rimas e refrões">Encontrar rimas</button>
+          <button data-mode="Criação de refrão">Criar refrão</button>
+          <button data-mode="Conceito de álbum">Conceito de álbum</button>
+        </div>
+        <button class="primary" data-go="assistant">Começar criação →</button>
+      </div>
+    </section>
+
+    <section id="view-video" class="view">
+      <div class="panel">
+        <div class="eyebrow orange">VIDEO WORKFLOW</div>
+        <h2>Editor de vídeos</h2>
+        <p class="muted">Escolha um comando da biblioteca para montar o briefing da edição. A execução automática dos cortes, animações e renderização será conectada na etapa de processamento.</p>
+        <div class="video-steps">
+          <span>01 · Comando</span>
+          <span>02 · Arquivos</span>
+          <span>03 · Plano</span>
+          <span>04 · Prévia</span>
+          <span>05 · Aprovação</span>
+          <span>06 · Renderização</span>
+        </div>
+        <button class="primary" data-go="library">Abrir biblioteca de comandos →</button>
+      </div>
+    </section>
+
+    <section id="view-library" class="view">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow orange">VIDEO COMMANDS</div>
+          <h2>Biblioteca de comandos</h2>
+          <p class="muted">Comandos organizados a partir das instruções fornecidas.</p>
+        </div>
+      </div>
+      <div class="filters">
+        <input id="search" placeholder="Buscar comando...">
+        <select id="category"><option value="all">Todas as categorias</option></select>
+      </div>
+      <div id="commands" class="command-grid"></div>
+    </section>
+
+    <section id="view-styles" class="view">
+      <div class="eyebrow orange">VISUAL SYSTEM</div>
+      <h2>Estilos visuais</h2>
+      <div class="style-grid">
+        <article>
+          <h3>Legendas</h3>
+          <ul>
+            <li><b>Impacto</b> — letra alta com contorno; palavra falada acende na cor de destaque.</li>
+            <li><b>Caixa na palavra</b> — caixa colorida corre de palavra em palavra.</li>
+            <li><b>Palavra gigante</b> — uma palavra por vez, enorme.</li>
+            <li><b>Pulso</b> — letra redonda; palavra falada cresce e muda de cor.</li>
+            <li><b>Fita</b> — frase numa fita preta inclinada.</li>
+            <li><b>Papelaria</b> — frase se escrevendo palavra por palavra.</li>
+            <li><b>Discreta</b> — legenda de TV, até duas linhas, sem animação.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>Ganchos</h3>
+          <ul>
+            <li><b>Manchete</b> — título grande e segunda linha destacada.</li>
+            <li><b>Tarjas</b> — linhas em tarjas brancas e coloridas.</li>
+            <li><b>Balão</b> — balão de conversa.</li>
+            <li><b>Marca-texto</b> — letra de pincel sobre faixa de destaque.</li>
+            <li><b>Vidro escuro</b> — painel escuro translúcido.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>Temas gerais</h3>
+          <ul>
+            <li>Escuro com laranja</li>
+            <li>Claro e leve (papelaria)</li>
+            <li>Azul-marinho (noite)</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="view-projects" class="view">
+      <div class="panel">
+        <div class="eyebrow orange">CLOUD WORKSPACE</div>
+        <h2>Projetos e histórico</h2>
+        <p class="muted">O salvamento permanente na nuvem depende da criação e conexão do banco D1. Até lá, esta versão não promete persistência entre dispositivos.</p>
+        <input id="projectName" placeholder="Nome do projeto">
+        <textarea id="projectNotes" rows="4" placeholder="Anotações do projeto"></textarea>
+        <button class="primary" id="saveProject">Salvar rascunho neste navegador</button>
+        <div id="projectList"></div>
+      </div>
+    </section>
+
+    <section id="view-favorites" class="view">
+      <div class="eyebrow orange">SAVED COMMANDS</div>
+      <h2>Favoritos</h2>
+      <div id="favoritesList" class="command-grid"></div>
+    </section>
+
+    <footer>ELITE Entertainment</footer>
   </main>
+
   <script src="/app.js"></script>
-</body></html>
+</body>
+</html>
