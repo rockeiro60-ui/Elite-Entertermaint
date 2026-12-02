@@ -374,49 +374,133 @@
     finally { button.disabled = false; }
   });
 
-  const spotifyMetricsForm = document.getElementById("spotifyMetricsForm");
+  const spotifyCsvFile = document.getElementById("spotifyCsvFile");
+  const spotifyImportButton = document.getElementById("spotifyImportButton");
   const spotifyMetricsStatus = document.getElementById("spotifyMetricsStatus");
   const spotifyMetricsHistory = document.getElementById("spotifyMetricsHistory");
-  const spotifyMetricFields = ["monthly_listeners","followers","streams_28d","listeners_28d","saves_28d","playlist_adds_28d"];
-  const spotifyMetricLabels = {monthly_listeners:"Ouvintes mensais",followers:"Seguidores",streams_28d:"Reproduções (28 dias)",listeners_28d:"Ouvintes (28 dias)",saves_28d:"Salvamentos (28 dias)",playlist_adds_28d:"Adições a playlists (28 dias)"};
-  async function loadSpotifyMetrics() {
-    const artistId = profileSelect.value;
-    spotifyMetricsForm.reset();
-    spotifyMetricsForm.querySelectorAll("input,textarea,button").forEach(field => field.disabled = !artistId);
-    spotifyMetricsForm.elements.namedItem("source").value = "Spotify for Artists";
-    spotifyMetricsHistory.innerHTML = "";
-    if (!artistId) { spotifyMetricsStatus.textContent = "Selecione um artista na ficha acima para carregar os registros."; return; }
-    spotifyMetricsStatus.textContent = "Carregando histórico de métricas...";
-    try {
-      const data = await request("/api/admin/artists/" + encodeURIComponent(artistId) + "/spotify-metrics");
-      const records = data.metrics || [];
-      spotifyMetricsHistory.innerHTML = records.length ? records.map(record => {
-        const metrics = spotifyMetricFields.filter(field => record[field] !== null && record[field] !== undefined).map(field => '<div><small>'+spotifyMetricLabels[field]+'</small><strong>'+Number(record[field]).toLocaleString("pt-BR")+'</strong></div>').join("");
-        return '<article class="spotify-metric-record"><header><strong>'+escapeHtml(record.metric_date.split("-").reverse().join("/"))+'</strong><small>'+escapeHtml(record.source || "Fonte não informada")+'</small></header><div class="spotify-metric-values">'+metrics+'</div>'+(record.notes?'<p>'+escapeHtml(record.notes)+'</p>':'')+'</article>';
-      }).join("") : '<p class="muted">Ainda não há registros de métricas para este artista.</p>';
-      spotifyMetricsStatus.textContent = records.length + " registro(s) encontrado(s). Dados históricos informados manualmente.";
-    } catch (error) { spotifyMetricsStatus.textContent = error.message; }
+  const spotifyAnalyzeButton = document.getElementById("spotifyAnalyzeButton");
+  const spotifyAiAnalysis = document.getElementById("spotifyAiAnalysis");
+  function parseSpotifyCsvRows(csvText) {
+    const firstLine = String(csvText).replace(/^\\uFEFF/, "").split(/\\r?\\n/, 1)[0] || "";
+    const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
+    const matrix = [];
+    let row = [], cell = "", quoted = false;
+    const source = String(csvText).replace(/^\\uFEFF/, "");
+    for (let i = 0; i < source.length; i++) {
+      const char = source[i];
+      if (char === '"' && quoted && source[i+1] === '"') { cell += '"'; i++; }
+      else if (char === '"') quoted = !quoted;
+      else if (char === delimiter && !quoted) { row.push(cell); cell = ""; }
+      else if ((char === "\\n" || char === "\\r") && !quoted) {
+        if (char === "\\r" && source[i+1] === "\\n") i++;
+        row.push(cell); if (row.some(value => String(value).trim())) matrix.push(row);
+        row = []; cell = "";
+      } else cell += char;
+    }
+    row.push(cell); if (row.some(value => String(value).trim())) matrix.push(row);
+    if (matrix.length < 2) throw new Error("O CSV não possui linhas de dados.");
+    const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+    const headers = matrix[0].map(normalize);
+    const aliases = {
+      date:["date","data","day","dia"],
+      listeners:["listeners","listener","ouvintes","ouvinte","uniquelisteners","monthlylisteners","ouvintesmensais"],
+      streams:["streams","stream","reproductions","reproducao","reproducoes","reproducoesdiarias"],
+      followers:["followers","follower","seguidores","seguidor"],
+      saves:["saves","save","salvamentos","salvamento"],
+      playlist_adds:["playlistadds","playlistadd","adicoesaplaylists","adicoesdeplaylists"]
+    };
+    const indexes = {};
+    for (const [field,names] of Object.entries(aliases)) indexes[field] = headers.findIndex(header => names.includes(header));
+    if (indexes.date < 0) throw new Error("Não encontrei a coluna de data. O arquivo precisa ser uma exportação de linha do tempo do Público.");
+    if (!Object.entries(indexes).some(([field,index]) => field !== "date" && index >= 0)) throw new Error("Não reconheci as colunas de indicadores deste CSV.");
+    const parseDate = value => {
+      const raw = String(value || "").trim();
+      let match = raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+      if (match) return match[1]+"-"+match[2].padStart(2,"0")+"-"+match[3].padStart(2,"0");
+      match = raw.match(/^(\\d{1,2})[/. -](\\d{1,2})[/. -](\\d{4})$/);
+      if (match) return match[3]+"-"+match[2].padStart(2,"0")+"-"+match[1].padStart(2,"0");
+      return "";
+    };
+    const parseNumber = value => {
+      const raw = String(value ?? "").trim();
+      if (!raw) return null;
+      const cleaned = raw.replace(/[^0-9-]/g,"");
+      if (!cleaned || cleaned === "-") return null;
+      const number = Number(cleaned);
+      return Number.isSafeInteger(number) && number >= 0 ? number : null;
+    };
+    return matrix.slice(1).map(values => {
+      const result = {date:parseDate(values[indexes.date])};
+      for (const field of ["listeners","streams","followers","saves","playlist_adds"]) {
+        result[field] = indexes[field] >= 0 ? parseNumber(values[indexes[field]]) : null;
+      }
+      return result;
+    }).filter(item => item.date && ["listeners","streams","followers","saves","playlist_adds"].some(field => item[field] !== null)).slice(0,500);
   }
-  profileSelect.addEventListener("change", loadSpotifyMetrics);
-  spotifyMetricsForm.querySelectorAll("input,textarea,button").forEach(field => field.disabled = true);
-  spotifyMetricsForm.addEventListener("submit", async event => {
-    event.preventDefault();
+  function renderSpotifyDaily(records) {
+    if (!records.length) {
+      spotifyMetricsHistory.innerHTML = '<p class="muted">Nenhum CSV importado ainda para este artista.</p>';
+      return;
+    }
+    const latest = records[0];
+    const previous = records.slice(1).find(item => Math.abs((Date.parse(latest.metric_date+"T00:00:00Z")-Date.parse(item.metric_date+"T00:00:00Z"))/86400000-7)<=2);
+    const fields = [["listeners","Ouvintes"],["streams","Reproduções"],["followers","Seguidores"],["saves","Salvamentos"],["playlist_adds","Adições a playlists"]];
+    const cards = fields.filter(([key])=>latest[key]!==null&&latest[key]!==undefined).map(([key,label])=>{
+      let change = "";
+      if (previous && previous[key]!==null && previous[key]!==undefined) {
+        const diff = latest[key]-previous[key];
+        const pct = previous[key]===0 ? null : diff/previous[key]*100;
+        const direction = diff>0?"up":diff<0?"down":"flat";
+        change = '<small class="spotify-change '+direction+'">'+(diff>0?"+":"")+diff.toLocaleString("pt-BR")+(pct===null?"":" ("+(pct>0?"+":"")+pct.toFixed(1).replace(".",",")+"%)")+'</small>';
+      }
+      return '<div><small>'+label+'</small><strong>'+Number(latest[key]).toLocaleString("pt-BR")+'</strong>'+change+'</div>';
+    }).join("");
+    spotifyMetricsHistory.innerHTML = '<article class="spotify-metric-record"><header><strong>Última atualização: '+escapeHtml(latest.metric_date.split("-").reverse().join("/"))+'</strong><small>Dados importados do Spotify for Artists</small></header><div class="spotify-metric-values">'+cards+'</div></article>' +
+      (previous?'<p class="muted">Comparação automática com '+escapeHtml(previous.metric_date.split("-").reverse().join("/"))+' (aproximadamente 7 dias antes).</p>':'<p class="muted">Importe outro CSV daqui a 7 dias para liberar a primeira comparação semanal.</p>');
+  }
+  async function loadSpotifyDaily() {
     const artistId = profileSelect.value;
-    if (!artistId) return;
-    const button = spotifyMetricsForm.querySelector('button[type="submit"]');
-    button.disabled = true;
-    spotifyMetricsStatus.textContent = "Salvando registro...";
+    spotifyMetricsHistory.innerHTML = "";
+    spotifyAiAnalysis.innerHTML = "";
+    if (!artistId) { spotifyMetricsStatus.textContent = "Selecione um artista na ficha acima."; return; }
+    spotifyMetricsStatus.textContent = "Carregando dados importados...";
     try {
-      const payload = {};
-      ["metric_date","source","notes",...spotifyMetricFields].forEach(field => { payload[field] = spotifyMetricsForm.elements.namedItem(field).value; });
-      await request("/api/admin/artists/" + encodeURIComponent(artistId) + "/spotify-metrics", { method:"POST", body:JSON.stringify(payload) });
-      spotifyMetricsStatus.textContent = "Registro de métricas salvo.";
-      await loadSpotifyMetrics();
-    } catch (error) { spotifyMetricsStatus.textContent = error.message; }
-    finally { button.disabled = false; }
+      const data = await request("/api/admin/artists/"+encodeURIComponent(artistId)+"/spotify-daily");
+      renderSpotifyDaily(data.metrics || []);
+      spotifyMetricsStatus.textContent = (data.metrics || []).length+" dia(s) com dados importados.";
+    } catch(error) { spotifyMetricsStatus.textContent = error.message; }
+  }
+  profileSelect.addEventListener("change", loadSpotifyDaily);
+  spotifyImportButton.addEventListener("click", async () => {
+    const artistId = profileSelect.value;
+    const file = spotifyCsvFile.files && spotifyCsvFile.files[0];
+    if (!artistId) { spotifyMetricsStatus.textContent = "Selecione um artista na ficha acima."; return; }
+    if (!file) { spotifyMetricsStatus.textContent = "Escolha o arquivo CSV exportado pelo Spotify for Artists."; return; }
+    spotifyImportButton.disabled = true;
+    spotifyMetricsStatus.textContent = "Lendo e importando o CSV...";
+    try {
+      const rows = parseSpotifyCsvRows(await file.text());
+      if (!rows.length) throw new Error("Não encontrei linhas válidas com data e indicadores.");
+      const result = await request("/api/admin/artists/"+encodeURIComponent(artistId)+"/spotify-import", {method:"POST",body:JSON.stringify({source:file.name,rows})});
+      spotifyMetricsStatus.textContent = result.imported+" linha(s) importada(s) ou atualizada(s).";
+      spotifyCsvFile.value = "";
+      await loadSpotifyDaily();
+    } catch(error) { spotifyMetricsStatus.textContent = error.message; }
+    finally { spotifyImportButton.disabled = false; }
   });
-
-
+  spotifyAnalyzeButton.addEventListener("click", async () => {
+    const artistId = profileSelect.value;
+    if (!artistId) { spotifyMetricsStatus.textContent = "Selecione um artista na ficha acima."; return; }
+    spotifyAnalyzeButton.disabled = true;
+    spotifyAiAnalysis.textContent = "A IA está comparando os dados disponíveis...";
+    try {
+      const result = await request("/api/admin/artists/"+encodeURIComponent(artistId)+"/spotify-analysis", {method:"POST",body:"{}"});
+      spotifyAiAnalysis.textContent = "Comparação: "+result.previous_date.split("-").reverse().join("/")+" → "+result.latest_date.split("-").reverse().join("/")+"\\n\\n"+result.analysis;
+    } catch(error) { spotifyAiAnalysis.textContent = error.message; }
+    finally { spotifyAnalyzeButton.disabled = false; }
+  });
+  spotifyImportButton.disabled = true;
+  spotifyAnalyzeButton.disabled = true;
   const artistsNav = document.querySelector('[data-view="artists"]');
   const artistRosterGrid = document.getElementById("artistRosterGrid");
   const artistsStatus = document.getElementById("artistsStatus");
