@@ -37,3 +37,14 @@
 .artist-history-meta{font-size:11px;color:#9d958c;margin-bottom:12px}
 .artist-history-label{font-size:11px;letter-spacing:.08em;color:#ff7777;font-weight:700;margin:12px 0 6px}
 .artist-history-content{color:#ddd;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:0}
+
+.artist-profile-panel{margin-top:18px}
+.artist-profile-panel>label{display:block;margin:16px 0 7px;font-size:12px;color:#c8c0b7}
+.artist-profile-panel>select,.artist-profile-form input,.artist-profile-form select,.artist-profile-form textarea{width:100%;padding:11px 12px;border:1px solid #39332d;border-radius:7px;background:#090909;color:#f4f1ec;font:inherit}
+.artist-profile-form{margin-top:18px}
+.artist-profile-form label{font-size:12px;color:#c8c0b7}
+.artist-profile-form textarea{resize:vertical}
+.artist-profile-form h4{margin:18px 0 4px;padding-bottom:9px;border-bottom:1px solid #302a24;color:#ff7777}
+.artist-social-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.artist-social-grid>div{min-width:0}
+@media(max-width:600px){.artist-social-grid{grid-template-columns:1fr}}

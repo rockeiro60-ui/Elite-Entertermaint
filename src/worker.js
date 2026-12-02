@@ -546,6 +546,84 @@ async function requireAdmin(request, env) {
   return user;
 }
 
+async function ensureArtistProfilesTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS artist_profiles (
+      artist_id TEXT PRIMARY KEY,
+      bio TEXT NOT NULL DEFAULT '',
+      genre TEXT NOT NULL DEFAULT '',
+      photo_url TEXT NOT NULL DEFAULT '',
+      cover_url TEXT NOT NULL DEFAULT '',
+      instagram TEXT NOT NULL DEFAULT '',
+      tiktok TEXT NOT NULL DEFAULT '',
+      spotify TEXT NOT NULL DEFAULT '',
+      youtube TEXT NOT NULL DEFAULT '',
+      other_socials TEXT NOT NULL DEFAULT '',
+      contract_status TEXT NOT NULL DEFAULT 'nao_informado',
+      contract_type TEXT NOT NULL DEFAULT '',
+      contract_start TEXT NOT NULL DEFAULT '',
+      contract_end TEXT NOT NULL DEFAULT '',
+      contract_notes TEXT NOT NULL DEFAULT '',
+      contact_phone TEXT NOT NULL DEFAULT '',
+      contact_email TEXT NOT NULL DEFAULT '',
+      representative TEXT NOT NULL DEFAULT '',
+      emergency_contact TEXT NOT NULL DEFAULT '',
+      career_manager TEXT NOT NULL DEFAULT '',
+      internal_notes TEXT NOT NULL DEFAULT '',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE
+    )
+  `).run();
+}
+
+async function getAdminArtistProfile(request, env, artistId) {
+  await requireAdmin(request, env);
+  await ensureArtistProfilesTable(env);
+  const artist = await env.DB.prepare("SELECT id, name FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const profile = await env.DB.prepare("SELECT * FROM artist_profiles WHERE artist_id = ?").bind(artistId).first();
+  return send({ artist, profile: profile || null });
+}
+
+async function updateAdminArtistProfile(request, env, artistId) {
+  checkOrigin(request);
+  await requireAdmin(request, env);
+  await ensureArtistProfilesTable(env);
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const body = await readBody(request);
+  const fields = {
+    bio: 5000, genre: 160, photo_url: 2048, cover_url: 2048,
+    instagram: 500, tiktok: 500, spotify: 500, youtube: 500, other_socials: 2000,
+    contract_status: 40, contract_type: 120, contract_start: 10, contract_end: 10,
+    contract_notes: 5000, contact_phone: 40, contact_email: 254,
+    representative: 160, emergency_contact: 300, career_manager: 160, internal_notes: 5000
+  };
+  const values = {};
+  for (const [field, max] of Object.entries(fields)) {
+    const value = String(body[field] ?? "").trim();
+    if (value.length > max) throw new AppError("O campo " + field + " excede o limite permitido.");
+    values[field] = value;
+  }
+  if (!["nao_informado", "ativo", "encerrado", "em_negociacao"].includes(values.contract_status)) {
+    throw new AppError("Situação contratual inválida.");
+  }
+  for (const field of ["contract_start", "contract_end"]) {
+    if (values[field] && !/^\d{4}-\d{2}-\d{2}$/.test(values[field])) {
+      throw new AppError("Informe as datas do contrato no formato válido.");
+    }
+  }
+  const columns = Object.keys(fields);
+  const placeholders = columns.map(() => "?").join(", ");
+  const updates = columns.map(column => column + " = excluded." + column).join(", ");
+  await env.DB.prepare(
+    "INSERT INTO artist_profiles (artist_id, " + columns.join(", ") + ") VALUES (?, " + placeholders + ") " +
+    "ON CONFLICT(artist_id) DO UPDATE SET " + updates + ", updated_at = CURRENT_TIMESTAMP"
+  ).bind(artistId, ...columns.map(column => values[column])).run();
+  const profile = await env.DB.prepare("SELECT * FROM artist_profiles WHERE artist_id = ?").bind(artistId).first();
+  return send({ ok: true, profile });
+}
+
 async function adminDashboard(request, env) {
   await requireAdmin(request, env);
   const [artists, users] = await Promise.all([
@@ -1308,6 +1386,14 @@ export default {
       if (path === "/api/admin/dashboard") {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
         return await adminDashboard(request, env);
+      }
+
+      const adminArtistProfileMatch = path.match(/^\/api\/admin\/artists\/([^/]+)\/profile$/);
+      if (adminArtistProfileMatch) {
+        const artistId = decodeURIComponent(adminArtistProfileMatch[1]);
+        if (method === "GET") return await getAdminArtistProfile(request, env, artistId);
+        if (method === "PUT") return await updateAdminArtistProfile(request, env, artistId);
+        throw new AppError("Método não permitido.", 405);
       }
 
       if (path === "/api/admin/artists") {
