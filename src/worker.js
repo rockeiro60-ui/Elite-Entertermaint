@@ -640,6 +640,25 @@ async function requireAdmin(request, env) {
   return user;
 }
 
+async function ensureCareerItemsTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS career_items (
+      id TEXT PRIMARY KEY,
+      artist_id TEXT NOT NULL,
+      item_type TEXT NOT NULL DEFAULT 'meta',
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      due_date TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'planejado',
+      created_by TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE,
+      FOREIGN KEY (created_by) REFERENCES users(id)
+    )
+  `).run();
+}
+
 async function ensureArtistProfilesTable(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS artist_profiles (
@@ -1079,6 +1098,77 @@ async function createManagedUser(request, env) {
 }
 
 
+
+async function resolveCareerArtist(request, env, requestedArtistId = "") {
+  const user = await requireUser(request, env);
+  const artistId = user.role === "admin"
+    ? String(requestedArtistId || "")
+    : String(user.artist_id || "");
+  if (!artistId) throw new AppError("Selecione um artista para acessar o planejamento de carreira.");
+  const artist = await env.DB.prepare("SELECT id, name FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  return { user, artist };
+}
+
+async function listCareerItems(request, env) {
+  await ensureCareerItemsTable(env);
+  const url = new URL(request.url);
+  const { artist } = await resolveCareerArtist(request, env, url.searchParams.get("artist_id"));
+  const result = await env.DB.prepare(`
+    SELECT id, artist_id, item_type, title, description, due_date, status, created_at, updated_at
+    FROM career_items WHERE artist_id = ?
+    ORDER BY CASE WHEN due_date = '' THEN 1 ELSE 0 END, due_date ASC, created_at DESC
+  `).bind(artist.id).all();
+  return send({ artist, items: result.results || [] });
+}
+
+async function createCareerItem(request, env) {
+  checkOrigin(request);
+  await ensureCareerItemsTable(env);
+  const body = await readBody(request);
+  const { user, artist } = await resolveCareerArtist(request, env, body.artist_id);
+  const itemType = String(body.item_type || "meta");
+  const title = String(body.title || "").trim();
+  const description = String(body.description || "").trim();
+  const dueDate = String(body.due_date || "").trim();
+  if (!["meta", "tarefa", "lancamento", "reuniao", "prazo"].includes(itemType)) throw new AppError("Tipo de planejamento inválido.");
+  if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
+  if (description.length > 5000) throw new AppError("As observações devem ter no máximo 5.000 caracteres.");
+  if (dueDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)) throw new AppError("Informe uma data válida.");
+  const id = crypto.randomUUID();
+  await env.DB.prepare(`
+    INSERT INTO career_items (id, artist_id, item_type, title, description, due_date, status, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, 'planejado', ?)
+  `).bind(id, artist.id, itemType, title, description, dueDate, user.id).run();
+  const item = await env.DB.prepare("SELECT * FROM career_items WHERE id = ?").bind(id).first();
+  return send({ ok: true, item }, 201);
+}
+
+async function updateCareerItem(request, env, itemId) {
+  checkOrigin(request);
+  await ensureCareerItemsTable(env);
+  const user = await requireUser(request, env);
+  const existing = await env.DB.prepare("SELECT * FROM career_items WHERE id = ?").bind(itemId).first();
+  if (!existing) throw new AppError("Item de planejamento não encontrado.", 404);
+  if (user.role !== "admin" && existing.artist_id !== user.artist_id) throw new AppError("Você não tem acesso a este planejamento.", 403);
+  const body = await readBody(request);
+  const status = String(body.status || existing.status);
+  if (!["planejado", "em_andamento", "concluido", "cancelado"].includes(status)) throw new AppError("Status inválido.");
+  await env.DB.prepare("UPDATE career_items SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(status, itemId).run();
+  const item = await env.DB.prepare("SELECT * FROM career_items WHERE id = ?").bind(itemId).first();
+  return send({ ok: true, item });
+}
+
+async function deleteCareerItem(request, env, itemId) {
+  checkOrigin(request);
+  await ensureCareerItemsTable(env);
+  const user = await requireUser(request, env);
+  const existing = await env.DB.prepare("SELECT id, artist_id FROM career_items WHERE id = ?").bind(itemId).first();
+  if (!existing) throw new AppError("Item de planejamento não encontrado.", 404);
+  if (user.role !== "admin" && existing.artist_id !== user.artist_id) throw new AppError("Você não tem acesso a este planejamento.", 403);
+  await env.DB.prepare("DELETE FROM career_items WHERE id = ?").bind(itemId).run();
+  return send({ ok: true });
+}
 
 async function listProjects(request, env) {
   const user = await requireUser(request, env);
@@ -1851,6 +1941,20 @@ export default {
         return await createManagedUser(request, env);
       }
 
+
+      if (path === "/api/career") {
+        if (method === "GET") return await listCareerItems(request, env);
+        if (method === "POST") return await createCareerItem(request, env);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      const careerItemMatch = path.match(/^\\/api\\/career\\/([^/]+)$/);
+      if (careerItemMatch) {
+        const itemId = decodeURIComponent(careerItemMatch[1]);
+        if (method === "PUT") return await updateCareerItem(request, env, itemId);
+        if (method === "DELETE") return await deleteCareerItem(request, env, itemId);
+        throw new AppError("Método não permitido.", 405);
+      }
 
       if (path === "/api/projects") {
         if (method === "GET") return await listProjects(request, env);
