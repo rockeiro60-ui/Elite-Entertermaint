@@ -132,26 +132,38 @@ function encodeBase64(bytes) {
 }
 
 async function hashPassword(password, salt = randomToken()) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"]
-  );
+  let key;
 
-  const result = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: new TextEncoder().encode(salt),
-      iterations: CONFIG.passwordIterations,
-      hash: "SHA-256"
-    },
-    key,
-    256
-  );
+  try {
+    key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(password),
+      { name: "PBKDF2" },
+      false,
+      ["deriveBits"]
+    );
+  } catch (error) {
+    throw new Error(`importKey: ${error?.name || "Error"} - ${error?.message || "sem detalhes"}`);
+  }
 
-  return `pbkdf2$${salt}$${encodeBase64(result)}`;
+  let result;
+
+  try {
+    result = await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: new TextEncoder().encode(salt),
+        iterations: CONFIG.passwordIterations,
+        hash: "SHA-256"
+      },
+      key,
+      256
+    );
+  } catch (error) {
+    throw new Error(`deriveBits: ${error?.name || "Error"} - ${error?.message || "sem detalhes"}`);
+  }
+
+  return `pbkdf2${salt}${encodeBase64(result)}`;
 }
 
 async function verifyPassword(password, stored) {
@@ -392,7 +404,8 @@ async function setupAdmin(request, env) {
     passwordHash = await hashPassword(password);
   } catch (error) {
     console.error("Falha no cadastro ELITE:", setupStage, error);
-    throw new AppError("Falha interna no cadastro (etapa: geracao_da_senha).", 500);
+    const diagnostic = String(error?.message || "erro sem detalhes").slice(0, 180);
+    throw new AppError(`Falha interna no cadastro (etapa: geracao_da_senha; detalhe: ${diagnostic}).`, 500);
   }
 
   setupStage = "gravacao_no_banco";
