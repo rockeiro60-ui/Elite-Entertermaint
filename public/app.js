@@ -45,7 +45,7 @@ const commands = [
 ['Escolher o estilo pelo nome','Personalização','Aprovado o corte. Pro estilo quero: legenda [LEGENDA], gancho [GANCHO] com o texto "[TEXTO DO GANCHO]" e cor de destaque [COR].'],
 ['Conferir antes de postar','Revisão','Antes de eu postar, confere o vídeo final da pasta [PASTA DOS VÍDEOS]: tem alguma frase, texto ou imagem que a Meta pode reprovar? Me diz o que trocar.']
 ];
-const titles={home:'Painel inicial',assistant:'Assistente IA',music:'Laboratório musical',video:'Editor de vídeos',library:'Biblioteca de comandos',styles:'Estilos visuais',projects:'Projetos e histórico',favorites:'Favoritos',admin:'Administração','artist-memory':'Minha memória artística'};
+const titles={home:'Painel inicial',assistant:'Assistente IA',music:'Laboratório musical',video:'Editor de vídeos',library:'Biblioteca de comandos',styles:'Estilos visuais',projects:'Projetos e histórico',favorites:'Favoritos',admin:'Administração','artist-memory':'Minha memória artística','artist-history':'Histórico da IA'};
 let favorites=JSON.parse(localStorage.getItem('elite-favs')||'[]');
 function show(view){document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));document.getElementById('view-'+view).classList.add('active');document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===view));document.getElementById('pageTitle').textContent=titles[view];if(view==='favorites')renderFavorites();}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
