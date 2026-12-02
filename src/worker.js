@@ -879,7 +879,8 @@ async function analyzeSpotifyWeekly(request, env, artistId) {
   if (rows.length < 2) throw new AppError("Importe dados de pelo menos duas datas para gerar uma análise comparativa.");
   const latest = rows[0];
   const latestTime = Date.parse(latest.metric_date + "T00:00:00Z");
-  const previous = rows.slice(1).find(row => Math.abs((latestTime - Date.parse(row.metric_date + "T00:00:00Z")) / 86400000 - 7) <= 2) || rows[1];
+  const previous = rows.slice(1).find(row => Math.abs((latestTime - Date.parse(row.metric_date + "T00:00:00Z")) / 86400000 - 7) <= 2);
+  if (!previous) throw new AppError("Ainda não há uma captura de aproximadamente 7 dias antes. Importe o CSV da próxima semana para liberar a comparação semanal.");
   const labels = {listeners:"Ouvintes",streams:"Reproduções",followers:"Seguidores",saves:"Salvamentos",playlist_adds:"Adições a playlists"};
   const comparison = {};
   for (const field of Object.keys(labels)) {
