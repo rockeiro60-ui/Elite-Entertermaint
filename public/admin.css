@@ -63,3 +63,46 @@
 .department-agent-card small{display:block;color:#a9a199;font-size:11px;line-height:1.45}
 @media(max-width:900px){.department-agent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.department-agent-grid{grid-template-columns:1fr}}
+
+
+/* Artist roster */
+.artists-hero{min-height:210px;padding:30px 34px;border:1px solid #442226;border-radius:14px;background:radial-gradient(circle at 80% 20%,#351719 0,#171011 36%,#0d0d0d 78%);display:flex;align-items:center;justify-content:space-between;overflow:hidden}
+.artists-hero h2{font-size:clamp(30px,4vw,44px);margin:8px 0}
+.artists-hero p{color:#b8b0aa;max-width:520px}
+.artists-hero-mark{font-size:clamp(42px,7vw,76px);font-weight:900;line-height:.85;letter-spacing:-.08em;color:#382326;text-align:right}
+.artists-hero-mark small{font-size:11px;letter-spacing:.45em}
+.artists-toolbar{display:flex;align-items:end;justify-content:space-between;gap:18px;margin:28px 0 16px}
+.artists-toolbar p{margin:5px 0 0;font-size:12px}
+.artists-toolbar input{max-width:280px}
+.artist-roster-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.artist-roster-card{padding:0;overflow:hidden;text-align:left;color:var(--text);background:#111;border:1px solid #302929;border-radius:12px;cursor:pointer;transition:transform .18s,border-color .18s}
+.artist-roster-card:hover{transform:translateY(-3px);border-color:#914044}
+.artist-card-image{height:250px;display:flex;align-items:center;justify-content:center;background-color:#191516;background-size:cover;background-position:center;position:relative;overflow:hidden}
+.artist-card-image img{width:100%;height:100%;object-fit:cover;position:relative;z-index:1}
+.artist-card-placeholder,.artist-detail-placeholder{font-size:44px;font-weight:900;letter-spacing:-.08em;color:#473033}
+.artist-card-copy{display:flex;flex-direction:column;gap:6px;padding:17px}
+.artist-card-copy strong{font-size:20px}
+.artist-card-copy small{color:#aaa}
+.artist-card-link{color:#ff7777;font-size:12px;margin-top:8px}
+.artist-empty{grid-column:1/-1}
+.artist-detail{max-width:none;margin-top:22px}
+.artist-back{background:transparent;color:#ff8585;border:1px solid #573034;border-radius:7px;padding:9px 13px;cursor:pointer;margin-bottom:18px}
+.artist-detail-cover{min-height:300px;padding:28px;display:flex;align-items:end;gap:25px;background-color:#171112;background-size:cover;background-position:center;border-radius:10px;overflow:hidden}
+.artist-detail-cover>img{width:170px;height:210px;object-fit:cover;border-radius:9px;border:1px solid #684044;box-shadow:0 12px 35px #0008}
+.artist-detail-cover h2{font-size:clamp(30px,4vw,48px);margin:8px 0}
+.artist-detail-cover p{color:#c9bfc0}
+.artist-detail-body{display:grid;grid-template-columns:1.3fr 1fr;gap:28px;padding:28px 4px}
+.artist-detail-body h3,.artist-private-panel h3{margin:7px 0 12px}
+.artist-bio{white-space:pre-wrap;color:#d0c9c5;line-height:1.8}
+.artist-social-links{display:flex;gap:9px;flex-wrap:wrap}
+.artist-social-links a{color:#ff9696;text-decoration:none;border:1px solid #593438;padding:9px 12px;border-radius:7px;font-size:12px}
+.artist-social-links a:hover{background:#261416}
+.artist-private-panel{border-top:1px solid #453034;padding:24px 4px 4px}
+.artist-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.artist-info-grid>div{background:#0c0c0c;border:1px solid #302929;border-radius:8px;padding:12px;min-width:0}
+.artist-info-grid small{display:block;color:#999;font-size:11px;margin-bottom:5px}
+.artist-info-grid b{overflow-wrap:anywhere;font-size:13px}
+.artist-private-panel h4{margin:18px 0 5px;color:#ff9696}
+.artist-private-panel p{white-space:pre-wrap;color:#c9c1bd}
+@media(max-width:900px){.artist-roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.artist-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.artists-toolbar{align-items:stretch;flex-direction:column}.artists-toolbar input{max-width:none}.artist-roster-grid{grid-template-columns:1fr}.artist-card-image{height:290px}.artist-detail-cover{align-items:flex-start;flex-direction:column;min-height:0}.artist-detail-cover>img{width:125px;height:155px}.artist-detail-body{grid-template-columns:1fr}.artist-info-grid{grid-template-columns:1fr}}
