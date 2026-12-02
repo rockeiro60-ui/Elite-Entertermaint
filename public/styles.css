@@ -51,3 +51,25 @@
 .department-chat-actions .muted{font-size:12px;margin:0}
 .department-chat-actions .primary{margin:0}
 @media(max-width:650px){.department-chat-heading,.department-chat-actions{align-items:stretch;flex-direction:column}.department-chat-message{max-width:100%}}
+
+
+/* Central de propostas e aprovações */
+.proposal-form-panel{max-width:950px}
+.proposal-list{display:grid;gap:14px;max-width:1050px}
+.proposal-card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:20px}
+.proposal-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.proposal-department{font-size:11px;letter-spacing:.08em;color:#d7a0a0;text-transform:uppercase}
+.proposal-status{font-size:11px;padding:5px 10px;border-radius:20px;background:#292929;color:#ddd}
+.proposal-status.status-approved{background:#173024;color:#a7dfb8}
+.proposal-status.status-rejected{background:#351719;color:#ffb6bd}
+.proposal-status.status-changes_requested{background:#302519;color:#f0c58b}
+.proposal-card h3{margin:13px 0 8px}
+.proposal-description{color:#c7c1ba;white-space:normal;overflow-wrap:anywhere}
+.proposal-meta{font-size:11px;color:#817b74;margin-top:15px}
+.proposal-review-note{padding:10px 12px;border-left:2px solid var(--orange);background:#171111;color:#c9bdb5;font-size:13px}
+.proposal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.proposal-actions button{padding:8px 12px;border:1px solid #653238;border-radius:6px;background:#241214;color:#eee;cursor:pointer}
+.proposal-actions button:first-child{background:#173024;border-color:#28563a;color:#b9e6c5}
+.proposal-actions button:last-child{border-color:#653238;color:#ffb6bd}
+.proposal-actions button:disabled{opacity:.55;cursor:wait}
+@media(max-width:650px){.proposal-card{padding:15px}.proposal-actions{flex-direction:column}.proposal-actions button{width:100%}}
