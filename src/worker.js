@@ -576,6 +576,52 @@ async function ensureArtistProfilesTable(env) {
   `).run();
 }
 
+async function ensureLeadershipProfilesTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS leadership_profiles (
+      user_id TEXT PRIMARY KEY,
+      title TEXT NOT NULL DEFAULT '',
+      bio TEXT NOT NULL DEFAULT '',
+      responsibilities TEXT NOT NULL DEFAULT '',
+      contact TEXT NOT NULL DEFAULT '',
+      photo_url TEXT NOT NULL DEFAULT '',
+      internal_notes TEXT NOT NULL DEFAULT '',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `).run();
+}
+async function getAdminLeadershipProfile(request, env, userId) {
+  await requireAdmin(request, env);
+  await ensureLeadershipProfilesTable(env);
+  const person = await env.DB.prepare("SELECT id, name, email, role FROM users WHERE id = ?").bind(userId).first();
+  if (!person) throw new AppError("Pessoa não encontrada.", 404);
+  const profile = await env.DB.prepare("SELECT * FROM leadership_profiles WHERE user_id = ?").bind(userId).first();
+  return send({ person, profile: profile || null });
+}
+async function updateAdminLeadershipProfile(request, env, userId) {
+  checkOrigin(request);
+  await requireAdmin(request, env);
+  await ensureLeadershipProfilesTable(env);
+  const person = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first();
+  if (!person) throw new AppError("Pessoa não encontrada.", 404);
+  const body = await readBody(request);
+  const fields = { title: 120, bio: 3000, responsibilities: 3000, contact: 500, photo_url: 2048, internal_notes: 5000 };
+  const values = {};
+  for (const [field, max] of Object.entries(fields)) {
+    const value = String(body[field] ?? "").trim();
+    if (value.length > max) throw new AppError("O campo " + field + " excede o limite permitido.");
+    values[field] = value;
+  }
+  const columns = Object.keys(fields);
+  const placeholders = columns.map(() => "?").join(", ");
+  const updates = columns.map(column => column + " = excluded." + column).join(", ");
+  await env.DB.prepare("INSERT INTO leadership_profiles (user_id, " + columns.join(", ") + ") VALUES (?, " + placeholders + ") ON CONFLICT(user_id) DO UPDATE SET " + updates + ", updated_at = CURRENT_TIMESTAMP")
+    .bind(userId, ...columns.map(column => values[column])).run();
+  const profile = await env.DB.prepare("SELECT * FROM leadership_profiles WHERE user_id = ?").bind(userId).first();
+  return send({ ok: true, profile });
+}
+
 async function getAdminArtistProfile(request, env, artistId) {
   await requireAdmin(request, env);
   await ensureArtistProfilesTable(env);
@@ -1386,6 +1432,14 @@ export default {
       if (path === "/api/admin/dashboard") {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
         return await adminDashboard(request, env);
+      }
+
+      const adminLeadershipProfileMatch = path.match(/^\/api\/admin\/leadership\/([^/]+)\/profile$/);
+      if (adminLeadershipProfileMatch) {
+        const userId = decodeURIComponent(adminLeadershipProfileMatch[1]);
+        if (method === "GET") return await getAdminLeadershipProfile(request, env, userId);
+        if (method === "PUT") return await updateAdminLeadershipProfile(request, env, userId);
+        throw new AppError("Método não permitido.", 405);
       }
 
       const adminArtistProfileMatch = path.match(/^\/api\/admin\/artists\/([^/]+)\/profile$/);
