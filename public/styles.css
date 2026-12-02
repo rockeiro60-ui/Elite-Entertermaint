@@ -27,3 +27,7 @@
 .song-preview{color:#aaa;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 .song-edit{border:1px solid #4a292d;background:#241214;color:#eee;border-radius:6px;padding:8px 12px;cursor:pointer}
 @media(max-width:650px){.song-card-head{align-items:flex-start;flex-direction:column}}
+
+.song-card-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.song-delete{border:1px solid #653238;background:#241214;color:#ffb6bd;border-radius:6px;padding:8px 12px;cursor:pointer}
+.song-delete:hover{background:#3a171c}
