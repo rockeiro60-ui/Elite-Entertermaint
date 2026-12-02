@@ -396,9 +396,8 @@
     }
     artistRosterGrid.innerHTML = visible.map(artist => {
       const photo = safeWebUrl(artist.photo_url);
-      const cover = safeWebUrl(artist.cover_url);
       return '<button type="button" class="artist-roster-card" data-artist-open="' + escapeHtml(artist.id) + '">' +
-        '<span class="artist-card-image" style="' + (cover ? 'background-image:linear-gradient(180deg,transparent,#090909),url(&quot;' + escapeHtml(cover) + '&quot;);' : '') + '">' +
+        '<span class="artist-card-image">' +
         (photo ? '<img src="' + escapeHtml(photo) + '" alt="Foto de ' + escapeHtml(artist.name) + '" loading="lazy">' : '<span class="artist-card-placeholder">ELITE</span>') +
         '</span><span class="artist-card-copy"><span class="eyebrow">ELITE ARTIST</span><strong>' + escapeHtml(artist.name) + '</strong>' +
         '<small>' + escapeHtml(artist.genre || "Estilo musical não informado") + '</small><span class="artist-card-link">Ver perfil →</span></span></button>';
@@ -444,8 +443,9 @@
         '</div>' + (profile.contract_notes ? '<h4>Observações do contrato</h4><p>'+escapeHtml(profile.contract_notes)+'</p>' : '') +
         (profile.internal_notes ? '<h4>Observações internas</h4><p>'+escapeHtml(profile.internal_notes)+'</p>' : '') +
         '<p class="muted">Para editar essas informações, utilize a ficha confidencial em Administração.</p></section>' : "";
-      artistDetailContent.innerHTML = '<div class="artist-detail-cover" ' + (cover ? 'style="background-image:linear-gradient(90deg,#090909 8%,rgba(9,9,9,.55),rgba(9,9,9,.2)),url(&quot;'+escapeHtml(cover)+'&quot;)"' : '') + '>' +
-        (photo ? '<img src="'+escapeHtml(photo)+'" alt="Foto de '+escapeHtml(artist.name)+'">' : '<div class="artist-detail-placeholder">ELITE</div>') +
+      artistDetailContent.innerHTML = '<div class="artist-detail-cover">' +
+        (cover ? '<img class="artist-cover-image" src="'+escapeHtml(cover)+'" alt="" aria-hidden="true">' : '') +
+        (photo ? '<img class="artist-profile-image" src="'+escapeHtml(photo)+'" alt="Foto de '+escapeHtml(artist.name)+'">' : '<div class="artist-detail-placeholder">ELITE</div>') +
         '<div><div class="eyebrow orange">ELITE ENTERTAINMENT · ARTIST PROFILE</div><h2>'+escapeHtml(artist.name)+'</h2><p>'+escapeHtml(profile.genre || "Artista ELITE")+'</p></div></div>' +
         '<div class="artist-detail-body"><section><div class="eyebrow orange">BIOGRAFIA</div><h3>Sobre o artista</h3><p class="artist-bio">'+escapeHtml(profile.bio || "Biografia ainda não cadastrada.")+'</p></section>' +
         '<section><div class="eyebrow orange">PRESENÇA DIGITAL</div><h3>Redes e plataformas</h3><div class="artist-social-links">'+(links || '<span class="muted">Redes sociais ainda não cadastradas.</span>')+'</div>' +
