@@ -3,7 +3,6 @@
   if (!form) return;
   const email = document.getElementById("accountEmail");
   const newPassword = document.getElementById("accountNewPassword");
-  const currentPassword = document.getElementById("accountCurrentPassword");
   const status = document.getElementById("accountStatus");
   const button = document.getElementById("saveAccount");
 
@@ -24,7 +23,6 @@
         body: JSON.stringify({
           email: email.value.trim(),
           new_password: newPassword.value,
-          current_password: currentPassword.value
         })
       });
       const data = await response.json().catch(() => ({}));
@@ -32,7 +30,6 @@
       const label = document.getElementById("signedInUser");
       if (label && data.user) label.textContent = data.user.name + " · " + data.user.role;
       newPassword.value = "";
-      currentPassword.value = "";
       status.textContent = "E-mail e/ou senha atualizados com sucesso. Sua sessão atual continua ativa; as outras sessões foram encerradas.";
     } catch (error) {
       status.textContent = error.message;
