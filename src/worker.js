@@ -558,10 +558,15 @@ async function logout(request, env) {
 }
 
 
-async function requireAdmin(request, env) {
+async function requireUser(request, env) {
   requireDB(env);
   const user = await currentUser(request, env);
   if (!user) throw new AppError("Faça login para continuar.", 401);
+  return user;
+}
+
+async function requireAdmin(request, env) {
+  const user = await requireUser(request, env);
   if (user.role !== "admin") throw new AppError("Acesso restrito ao administrador.", 403);
   return user;
 }
@@ -690,6 +695,11 @@ async function updateAdminArtistProfile(request, env, artistId) {
   return send({ ok: true, profile });
 }
 
+async function getDepartments(request, env) {
+  await requireUser(request, env);
+  return send({ departments: DEPARTMENT_AGENTS });
+}
+
 async function getAdminDepartments(request, env) {
   await requireAdmin(request, env);
   return send({ departments: DEPARTMENT_AGENTS });
@@ -715,7 +725,7 @@ async function ensureDepartmentChatTable(env) {
 
 async function departmentChat(request, env, departmentId) {
   checkOrigin(request);
-  const user = await requireAdmin(request, env);
+  const user = await requireUser(request, env);
   const department = DEPARTMENT_AGENTS.find(item => item.id === departmentId);
   if (!department) throw new AppError("Departamento não encontrado.", 404);
   await ensureDepartmentChatTable(env);
@@ -1559,6 +1569,11 @@ export default {
       const departmentChatMatch = path.match(/^\/api\/departments\/([^/]+)\/chat$/);
       if (departmentChatMatch) {
         return await departmentChat(request, env, decodeURIComponent(departmentChatMatch[1]));
+      }
+
+      if (path === "/api/departments") {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        return await getDepartments(request, env);
       }
 
       if (path === "/api/admin/departments") {
