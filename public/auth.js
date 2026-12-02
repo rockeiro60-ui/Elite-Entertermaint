@@ -35,6 +35,7 @@
     if (label) label.textContent = user.name + " · " + user.role;
     if (logout) logout.hidden = false;
     document.querySelectorAll(".admin-only").forEach(item => item.hidden = user.role !== "admin");
+    document.querySelectorAll(".artist-only").forEach(item => item.hidden = user.role !== "artist");
     document.body.dataset.role = user.role;
     window.dispatchEvent(new CustomEvent("elite:authenticated", { detail: { user } }));
   };
@@ -137,6 +138,7 @@
       root.hidden = false;
       logout.hidden = true;
       document.querySelectorAll(".admin-only").forEach(item => item.hidden = true);
+      document.querySelectorAll(".artist-only").forEach(item => item.hidden = true);
       delete document.body.dataset.role;
       loginPassword.value = "";
       showLogin();
