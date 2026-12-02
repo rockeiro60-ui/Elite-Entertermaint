@@ -1948,7 +1948,7 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
-      const careerItemMatch = path.match(/^\/api\/career\/([^/]+)$/);
+      const careerItemMatch = path.startsWith("/api/career/") ? [path, path.slice("/api/career/".length)] : null;
       if (careerItemMatch) {
         const itemId = decodeURIComponent(careerItemMatch[1]);
         if (method === "PUT") return await updateCareerItem(request, env, itemId);
