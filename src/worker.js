@@ -1,3 +1,4 @@
+
 const SYSTEM = `Você é a assistente criativa do ELITE Entertainment.
 
 Ajude com composição musical original, rimas, refrões, conceitos de projetos, ideias de vídeos, ganchos, roteiros, campanhas e planejamento de edição.
@@ -8,116 +9,686 @@ Para edição de vídeo, produza planos claros com etapas, timeline, materiais n
 
 Não afirme que renderizou ou editou um arquivo se isso não foi realmente feito. Ao revisar anúncios, identifique riscos de política da Meta sem garantir aprovação.`;
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
+const CONFIG = {
+  origin: "https://elite-entertermaint.hidrav011.workers.dev",
+  sessionDays: 7,
+  passwordIterations: 310000,
+  maxBodySize: 30000,
+  maxPromptSize: 20000,
+  loginWindow: 15 * 60,
+  maxLoginAttempts: 5,
+  blockSeconds: 15 * 60
+};
 
-    if (url.pathname === "/api/health") {
-      return Response.json({
-        ok: true,
-        service: "ELITE Entertainment API",
-        provider: "Google Gemini"
-      });
+class AppError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function send(data, status = 200, headers = {}) {
+  return Response.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      ...headers
+    }
+  });
+}
+
+function handleError(error) {
+  if (error instanceof AppError) {
+    return send({ error: error.message }, error.status);
+  }
+
+  console.error("Erro interno no Worker:", error);
+
+  return send({
+    error: "Erro interno. Tente novamente."
+  }, 500);
+}
+
+function requireDB(env) {
+  if (!env.DB) {
+    throw new AppError("Banco de dados indisponível.", 503);
+  }
+}
+
+function checkOrigin(request) {
+  if (request.headers.get("Origin") !== CONFIG.origin) {
+    throw new AppError("Origem não autorizada.", 403);
+  }
+
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+
+  if (fetchSite && fetchSite !== "same-origin") {
+    throw new AppError("Requisição não autorizada.", 403);
+  }
+}
+
+function requireJson(request) {
+  const contentType = request.headers.get("Content-Type") || "";
+
+  if (!contentType.toLowerCase().startsWith("application/json")) {
+    throw new AppError("Envie os dados em formato JSON.", 415);
+  }
+}
+
+async function readBody(request) {
+  requireJson(request);
+
+  const contentLength = Number(
+    request.headers.get("Content-Length") || 0
+  );
+
+  if (contentLength > CONFIG.maxBodySize) {
+    throw new AppError("Requisição muito grande.", 413);
+  }
+
+  const raw = await request.text();
+
+  if (raw.length > CONFIG.maxBodySize) {
+    throw new AppError("Requisição muito grande.", 413);
+  }
+
+  let body;
+
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    throw new AppError("JSON inválido.", 400);
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new AppError("Formato de dados inválido.", 400);
+  }
+
+  return body;
+}
+
+function randomToken(size = 32) {
+  const bytes = crypto.getRandomValues(new Uint8Array(size));
+
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=/g, "");
+}
+
+async function digest(value) {
+  const result = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value)
+  );
+
+  return Array.from(new Uint8Array(result))
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function encodeBase64(bytes) {
+  return btoa(String.fromCharCode(...new Uint8Array(bytes)));
+}
+
+async function hashPassword(password, salt = randomToken()) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+
+  const result = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: new TextEncoder().encode(salt),
+      iterations: CONFIG.passwordIterations,
+      hash: "SHA-256"
+    },
+    key,
+    256
+  );
+
+  return `pbkdf2$${salt}$${encodeBase64(result)}`;
+}
+
+async function verifyPassword(password, stored) {
+  if (typeof stored !== "string" || !stored.startsWith("pbkdf2$")) {
+    return false;
+  }
+
+  const parts = stored.split("$");
+
+  if (parts.length !== 3 || !parts[1] || !parts[2]) {
+    return false;
+  }
+
+  const calculated = await hashPassword(password, parts[1]);
+  const actual = calculated.split("$")[2];
+  const expected = parts[2];
+
+  if (actual.length !== expected.length) {
+    return false;
+  }
+
+  let difference = 0;
+
+  for (let i = 0; i < actual.length; i++) {
+    difference |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+
+  return difference === 0;
+}
+
+function getCookie(request) {
+  const cookies = request.headers.get("Cookie") || "";
+
+  const entry = cookies.split(";")
+    .map(item => item.trim())
+    .find(item => item.startsWith("elite_session="));
+
+  return entry
+    ? entry.slice("elite_session=".length)
+    : null;
+}
+
+function sessionCookie(token, maxAge = CONFIG.sessionDays * 86400) {
+  return [
+    `elite_session=${token}`,
+    "HttpOnly",
+    "Secure",
+    "SameSite=Strict",
+    "Path=/",
+    `Max-Age=${maxAge}`
+  ].join("; ");
+}
+
+async function createSession(userId, env) {
+  const token = randomToken();
+  const tokenHash = await digest(token);
+  const expiresAt = Math.floor(Date.now() / 1000) +
+    CONFIG.sessionDays * 86400;
+
+  await env.DB.prepare(`
+    INSERT INTO sessions (id, user_id, token_hash, expires_at)
+    VALUES (?, ?, ?, ?)
+  `).bind(
+    crypto.randomUUID(),
+    userId,
+    tokenHash,
+    expiresAt
+  ).run();
+
+  return token;
+}
+
+async function currentUser(request, env) {
+  const token = getCookie(request);
+
+  if (!token) {
+    return null;
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+
+  return await env.DB.prepare(`
+    SELECT
+      u.id,
+      u.name,
+      u.email,
+      u.role,
+      u.artist_id
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = ?
+      AND s.expires_at > ?
+  `).bind(
+    await digest(token),
+    now
+  ).first();
+}
+
+async function loginIdentifiers(email, request) {
+  const identifiers = [
+    await digest(`email:${email}`)
+  ];
+
+  const ip = request.headers.get("CF-Connecting-IP");
+
+  if (ip) {
+    identifiers.push(await digest(`ip:${ip}`));
+  }
+
+  return identifiers;
+}
+
+async function checkLoginLimit(identifiers, env) {
+  const now = Math.floor(Date.now() / 1000);
+
+  for (const identifier of identifiers) {
+    const record = await env.DB.prepare(`
+      SELECT blocked_until
+      FROM login_attempts
+      WHERE identifier = ?
+    `).bind(identifier).first();
+
+    if (record && record.blocked_until > now) {
+      throw new AppError(
+        "Muitas tentativas. Aguarde 15 minutos antes de tentar novamente.",
+        429
+      );
+    }
+  }
+}
+
+async function registerLoginFailure(identifiers, env) {
+  const now = Math.floor(Date.now() / 1000);
+
+  for (const identifier of identifiers) {
+    const record = await env.DB.prepare(`
+      SELECT attempts, window_started_at, blocked_until
+      FROM login_attempts
+      WHERE identifier = ?
+    `).bind(identifier).first();
+
+    let attempts = record?.attempts || 0;
+    let startedAt = record?.window_started_at || now;
+
+    const windowExpired =
+      now - startedAt >= CONFIG.loginWindow;
+
+    const blockExpired =
+      record?.blocked_until > 0 &&
+      record.blocked_until <= now;
+
+    if (!record || windowExpired || blockExpired) {
+      attempts = 0;
+      startedAt = now;
     }
 
-    if (url.pathname === "/api/assistant" && request.method === "POST") {
-      if (!env.GEMINI_API_KEY) {
-        return Response.json(
-          { error: "GEMINI_API_KEY não configurada no Worker." },
-          { status: 503 }
-        );
-      }
+    attempts++;
 
-      let body;
+    const blockedUntil = attempts >= CONFIG.maxLoginAttempts
+      ? now + CONFIG.blockSeconds
+      : 0;
 
-      try {
-        body = await request.json();
-      } catch {
-        return Response.json(
-          { error: "JSON inválido." },
-          { status: 400 }
-        );
-      }
+    await env.DB.prepare(`
+      INSERT INTO login_attempts (
+        identifier,
+        attempts,
+        window_started_at,
+        blocked_until
+      )
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(identifier) DO UPDATE SET
+        attempts = excluded.attempts,
+        window_started_at = excluded.window_started_at,
+        blocked_until = excluded.blocked_until
+    `).bind(
+      identifier,
+      attempts,
+      startedAt,
+      blockedUntil
+    ).run();
+  }
+}
 
-      const prompt = String(body.prompt || "").slice(0, 20000);
-      const mode = String(body.mode || "Criação geral").slice(0, 100);
+async function clearLoginFailures(identifiers, env) {
+  for (const identifier of identifiers) {
+    await env.DB.prepare(`
+      DELETE FROM login_attempts
+      WHERE identifier = ?
+    `).bind(identifier).run();
+  }
+}
 
-      if (!prompt.trim()) {
-        return Response.json(
-          { error: "Solicitação vazia." },
-          { status: 400 }
-        );
-      }
+async function setupAdmin(request, env) {
+  requireDB(env);
+  checkOrigin(request);
 
-      const model = "gemini-3.5-flash-lite";
+  if (!env.ADMIN_SETUP_KEY) {
+    throw new AppError(
+      "Configuração inicial indisponível.",
+      503
+    );
+  }
 
-      try {
-        const upstream = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/interactions",
-          {
-            method: "POST",
-            headers: {
-              "x-goog-api-key": env.GEMINI_API_KEY,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              model,
-              store: false,
-              system_instruction: `${SYSTEM}\nÁrea selecionada: ${mode}.`,
-              input: prompt
-            })
-          }
-        );
+  const body = await readBody(request);
 
-        const data = await upstream.json();
+  if (
+    typeof body.setupKey !== "string" ||
+    body.setupKey !== env.ADMIN_SETUP_KEY
+  ) {
+    throw new AppError("Chave de configuração inválida.", 401);
+  }
 
-        if (!upstream.ok) {
-          return Response.json(
-            {
-              error:
-                data.error?.message ||
-                data.message ||
-                "Erro na API do Gemini."
-            },
-            { status: upstream.status }
-          );
-        }
+  const name = String(body.name || "").trim();
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
 
-        const answer = (data.steps || [])
-          .filter(step => step.type === "model_output")
-          .flatMap(step => step.content || [])
-          .filter(part => part.type === "text")
-          .map(part => part.text)
-          .join("\n");
+  if (!name || name.length > 100) {
+    throw new AppError("Informe um nome válido.");
+  }
 
-        if (!answer) {
-          return Response.json(
-            { error: "O Gemini não retornou texto." },
-            { status: 502 }
-          );
-        }
+  if (
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    throw new AppError("Informe um e-mail válido.");
+  }
 
-        return Response.json({
-          answer,
-          model,
-          provider: "Google Gemini"
-        });
+  if (password.length < 12 || password.length > 128) {
+    throw new AppError(
+      "A senha deve ter entre 12 e 128 caracteres."
+    );
+  }
 
-      } catch (error) {
-        return Response.json(
-          { error: "Falha ao conectar com o Gemini: " + error.message },
-          { status: 502 }
-        );
-      }
+  const passwordHash = await hashPassword(password);
+
+  try {
+    const result = await env.DB.prepare(`
+      INSERT INTO users (
+        id,
+        name,
+        email,
+        password_hash,
+        role
+      )
+      SELECT ?, ?, ?, ?, 'admin'
+      WHERE NOT EXISTS (
+        SELECT 1 FROM users WHERE role = 'admin'
+      )
+    `).bind(
+      crypto.randomUUID(),
+      name,
+      email,
+      passwordHash
+    ).run();
+
+    if (result.meta.changes !== 1) {
+      throw new AppError(
+        "O administrador inicial já foi criado.",
+        409
+      );
+    }
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
     }
 
-    if (url.pathname.startsWith("/api/")) {
-      return Response.json(
-        { error: "Rota não encontrada." },
-        { status: 404 }
+    const existingAdmin = await env.DB.prepare(`
+      SELECT id FROM users
+      WHERE role = 'admin'
+      LIMIT 1
+    `).first();
+
+    if (existingAdmin) {
+      throw new AppError(
+        "O administrador inicial já foi criado.",
+        409
       );
     }
 
-    return env.ASSETS.fetch(request);
+    throw error;
+  }
+
+  return send({
+    ok: true,
+    message: "Administrador criado."
+  }, 201);
+}
+
+async function login(request, env) {
+  requireDB(env);
+  checkOrigin(request);
+
+  const body = await readBody(request);
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+
+  if (
+    !email ||
+    email.length > 254 ||
+    !password ||
+    password.length > 128
+  ) {
+    throw new AppError("Informe e-mail e senha válidos.");
+  }
+
+  const identifiers = await loginIdentifiers(email, request);
+
+  await checkLoginLimit(identifiers, env);
+
+  const user = await env.DB.prepare(`
+    SELECT
+      id,
+      name,
+      email,
+      password_hash,
+      role,
+      artist_id
+    FROM users
+    WHERE email = ?
+  `).bind(email).first();
+
+  if (
+    !user ||
+    !(await verifyPassword(password, user.password_hash))
+  ) {
+    await registerLoginFailure(identifiers, env);
+
+    throw new AppError("E-mail ou senha incorretos.", 401);
+  }
+
+  await clearLoginFailures(identifiers, env);
+
+  const token = await createSession(user.id, env);
+
+  return send({
+    ok: true,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      artist_id: user.artist_id
+    }
+  }, 200, {
+    "Set-Cookie": sessionCookie(token)
+  });
+}
+
+async function logout(request, env) {
+  requireDB(env);
+  checkOrigin(request);
+
+  const token = getCookie(request);
+
+  if (token) {
+    await env.DB.prepare(`
+      DELETE FROM sessions
+      WHERE token_hash = ?
+    `).bind(await digest(token)).run();
+  }
+
+  return send({ ok: true }, 200, {
+    "Set-Cookie": sessionCookie("", 0)
+  });
+}
+
+async function assistant(request, env) {
+  checkOrigin(request);
+
+  if (!env.GEMINI_API_KEY) {
+    throw new AppError("Serviço de IA não configurado.", 503);
+  }
+
+  const body = await readBody(request);
+  const prompt = String(body.prompt || "");
+  const mode = String(body.mode || "Criação geral").slice(0, 100);
+
+  if (!prompt.trim()) {
+    throw new AppError("Solicitação vazia.");
+  }
+
+  if (prompt.length > CONFIG.maxPromptSize) {
+    throw new AppError("O texto enviado é muito longo.", 413);
+  }
+
+  let upstream;
+
+  try {
+    upstream = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": env.GEMINI_API_KEY,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "gemini-3.5-flash-lite",
+          store: false,
+          system_instruction: `${SYSTEM}\nÁrea selecionada: ${mode}.`,
+          input: prompt
+        }),
+        signal: AbortSignal.timeout(30000)
+      }
+    );
+  } catch (error) {
+    console.error("Falha de conexão com a IA:", error);
+
+    throw new AppError(
+      "Não foi possível conectar à IA. Tente novamente.",
+      502
+    );
+  }
+
+  let data;
+
+  try {
+    data = await upstream.json();
+  } catch {
+    throw new AppError(
+      "Resposta inválida recebida da IA.",
+      502
+    );
+  }
+
+  if (!upstream.ok) {
+    console.error("Resposta de erro do Gemini:", upstream.status);
+
+    if (upstream.status === 429) {
+      throw new AppError(
+        "A IA está ocupada. Tente novamente em instantes.",
+        429
+      );
+    }
+
+    throw new AppError(
+      "A IA não conseguiu processar sua solicitação.",
+      502
+    );
+  }
+
+  const answer = (data.steps || [])
+    .filter(step => step.type === "model_output")
+    .flatMap(step => step.content || [])
+    .filter(part => part.type === "text")
+    .map(part => part.text)
+    .join("\n");
+
+  if (!answer) {
+    throw new AppError("A IA não retornou texto.", 502);
+  }
+
+  return send({
+    answer,
+    model: "gemini-3.5-flash-lite",
+    provider: "Google Gemini"
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      const url = new URL(request.url);
+      const path = url.pathname;
+      const method = request.method;
+
+      if (path === "/api/health") {
+        if (method !== "GET") {
+          throw new AppError("Método não permitido.", 405);
+        }
+
+        return send({
+          ok: true,
+          service: "ELITE Entertainment API",
+          provider: "Google Gemini"
+        });
+      }
+
+      if (path === "/api/auth/setup") {
+        if (method !== "POST") {
+          throw new AppError("Método não permitido.", 405);
+        }
+
+        return await setupAdmin(request, env);
+      }
+
+      if (path === "/api/auth/login") {
+        if (method !== "POST") {
+          throw new AppError("Método não permitido.", 405);
+        }
+
+        return await login(request, env);
+      }
+
+      if (path === "/api/auth/me") {
+        if (method !== "GET") {
+          throw new AppError("Método não permitido.", 405);
+        }
+
+        requireDB(env);
+
+        const user = await currentUser(request, env);
+
+        if (!user) {
+          return send({ authenticated: false }, 401);
+        }
+
+        return send({
+          authenticated: true,
+          user
+        });
+      }
+
+      if (path === "/api/auth/logout") {
+        if (method !== "POST") {
+          throw new AppError("Método não permitido.", 405);
+        }
+
+        return await logout(request, env);
+      }
+
+      if (path === "/api/assistant") {
+        if (method !== "POST") {
+          throw new AppError("Método não permitido.", 405);
+        }
+
+        return await assistant(request, env);
+      }
+
+      if (path.startsWith("/api/")) {
+        return send({ error: "Rota não encontrada." }, 404);
+      }
+
+      return await env.ASSETS.fetch(request);
+
+    } catch (error) {
+      return handleError(error);
+    }
   }
 };
