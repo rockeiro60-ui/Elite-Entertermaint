@@ -1,5 +1,6 @@
 (() => {
   const nav = document.querySelector('[data-view="admin"]');
+  const departmentsNav = document.querySelector('[data-view="departments"]');
   const status = document.getElementById("adminStatus");
   if (!nav || !status) return;
   const request = async (url, options = {}) => {
@@ -28,7 +29,6 @@
     if (document.body.dataset.role !== "admin") return;
     try {
       const data = await request("/api/admin/dashboard");
-      await loadDepartmentAgents();
       leadershipSelect.innerHTML = '<option value="">Selecione uma pessoa cadastrada</option>' + data.users.map(u => '<option value="' + escapeHtml(u.id) + '">' + escapeHtml(u.name) + ' · ' + escapeHtml(u.role === "admin" ? "Administrador" : u.role === "team" ? "Equipe" : "Artista") + '</option>').join("");
       const select = document.getElementById("managedArtist");
       const selected = select.value;
@@ -209,6 +209,7 @@
   });
 
   nav.addEventListener("click", load);
+  if (departmentsNav) departmentsNav.addEventListener("click", loadDepartmentAgents);
   window.addEventListener("elite:authenticated", load);
   document.getElementById("artistForm").addEventListener("submit", async event => {
     event.preventDefault();
