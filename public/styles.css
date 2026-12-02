@@ -31,3 +31,23 @@
 .song-card-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .song-delete{border:1px solid #653238;background:#241214;color:#ffb6bd;border-radius:6px;padding:8px 12px;cursor:pointer}
 .song-delete:hover{background:#3a171c}
+
+
+/* Espaços de trabalho dos departamentos IA */
+.department-open-button{display:block;width:100%;margin-top:16px;padding:10px 13px;border:1px solid #653238;border-radius:7px;background:#241214;color:#fff;text-align:left;cursor:pointer;font:inherit;font-size:13px}
+.department-open-button:hover{background:#35191d;border-color:var(--orange)}
+.department-chat-panel{margin-top:24px;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.department-chat-heading,.department-chat-actions{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.department-chat-heading h3{margin:5px 0 0}
+.department-chat-close{padding:9px 12px;border:1px solid var(--line);border-radius:7px;background:#171717;color:#ddd;cursor:pointer}
+.department-chat-messages{display:flex;flex-direction:column;gap:12px;max-height:480px;overflow:auto;margin:20px 0;padding:14px;background:#0b0b0b;border:1px solid var(--line);border-radius:9px}
+.department-chat-message{max-width:88%;padding:12px 15px;border:1px solid var(--line);border-radius:9px;background:#151515}
+.department-chat-message.from-user{align-self:flex-end;background:#241214;border-color:#54272b}
+.department-chat-message b{font-size:11px;color:#e88a8a}
+.department-chat-message p{margin:7px 0 0;white-space:normal;overflow-wrap:anywhere}
+.department-chat-form label{display:block;margin:12px 0 6px;color:#bbb;font-size:12px}
+.department-chat-form textarea{resize:vertical;min-height:90px}
+.department-chat-actions{margin-top:10px;flex-wrap:wrap}
+.department-chat-actions .muted{font-size:12px;margin:0}
+.department-chat-actions .primary{margin:0}
+@media(max-width:650px){.department-chat-heading,.department-chat-actions{align-items:stretch;flex-direction:column}.department-chat-message{max-width:100%}}
