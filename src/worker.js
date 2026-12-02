@@ -578,7 +578,7 @@ async function createManagedUser(request, env) {
   const role = String(body.role || "");
   const artistId = String(body.artist_id || "");
   if (!name || name.length > 100) throw new AppError("Informe um nome válido.");
-  if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new AppError("Informe um e-mail válido.");
+  if (email.length > 254 || !/^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(email)) throw new AppError("Informe um e-mail válido.");
   if (password.length < 12 || password.length > 128) throw new AppError("A senha deve ter entre 12 e 128 caracteres.");
   if (!["team", "artist"].includes(role)) throw new AppError("Perfil de acesso inválido.");
   if (!artistId) throw new AppError("Selecione o artista ao qual esta conta terá acesso.");
@@ -765,7 +765,6 @@ export default {
 
       if (path === "/api/admin/dashboard") {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
-        checkOrigin(request);
         return await adminDashboard(request, env);
       }
 
