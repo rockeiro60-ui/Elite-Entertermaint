@@ -419,6 +419,58 @@
           </form>
         </div>
       </div>
+      <section class="panel artist-profile-panel">
+        <h3>Ficha completa do artista</h3>
+        <p class="muted">Perfil artístico e informações internas confidenciais. Esta ficha é acessível somente ao administrador.</p>
+        <label for="profileArtist">Artista</label>
+        <select id="profileArtist"><option value="">Selecione o artista</option></select>
+        <form id="artistProfileForm" class="admin-form artist-profile-form">
+          <h4>Perfil artístico</h4>
+          <label for="profileBio">Biografia</label>
+          <textarea id="profileBio" name="bio" rows="4" maxlength="5000"></textarea>
+          <label for="profileGenre">Gênero / estilo musical</label>
+          <input id="profileGenre" name="genre" maxlength="160">
+          <label for="profilePhoto">Foto de perfil (endereço da imagem, futuramente)</label>
+          <input id="profilePhoto" name="photo_url" type="url" maxlength="2048" placeholder="Pode deixar em branco por enquanto">
+          <label for="profileCover">Imagem de capa (endereço da imagem, futuramente)</label>
+          <input id="profileCover" name="cover_url" type="url" maxlength="2048">
+          <div class="artist-social-grid">
+            <div><label for="profileInstagram">Instagram</label><input id="profileInstagram" name="instagram" maxlength="500"></div>
+            <div><label for="profileTiktok">TikTok</label><input id="profileTiktok" name="tiktok" maxlength="500"></div>
+            <div><label for="profileSpotify">Spotify</label><input id="profileSpotify" name="spotify" maxlength="500"></div>
+            <div><label for="profileYoutube">YouTube</label><input id="profileYoutube" name="youtube" maxlength="500"></div>
+          </div>
+          <label for="profileOtherSocials">Outras redes sociais</label>
+          <textarea id="profileOtherSocials" name="other_socials" rows="2" maxlength="2000"></textarea>
+          <h4>Ficha interna confidencial</h4>
+          <label for="profileContractStatus">Situação do contrato</label>
+          <select id="profileContractStatus" name="contract_status">
+            <option value="nao_informado">Não informado</option><option value="em_negociacao">Em negociação</option><option value="ativo">Ativo</option><option value="encerrado">Encerrado</option>
+          </select>
+          <label for="profileContractType">Tipo de contrato</label>
+          <input id="profileContractType" name="contract_type" maxlength="120">
+          <div class="artist-social-grid">
+            <div><label for="profileContractStart">Início do contrato</label><input id="profileContractStart" name="contract_start" type="date"></div>
+            <div><label for="profileContractEnd">Término do contrato</label><input id="profileContractEnd" name="contract_end" type="date"></div>
+          </div>
+          <label for="profileContractNotes">Observações do contrato</label>
+          <textarea id="profileContractNotes" name="contract_notes" rows="3" maxlength="5000"></textarea>
+          <label for="profileContactPhone">Telefone de contato</label>
+          <input id="profileContactPhone" name="contact_phone" type="tel" maxlength="40">
+          <label for="profileContactEmail">E-mail de contato</label>
+          <input id="profileContactEmail" name="contact_email" type="email" maxlength="254">
+          <label for="profileRepresentative">Representante / contato principal</label>
+          <input id="profileRepresentative" name="representative" maxlength="160">
+          <label for="profileEmergency">Contato de emergência / observações</label>
+          <input id="profileEmergency" name="emergency_contact" maxlength="300">
+          <label for="profileManager">Responsável pela carreira</label>
+          <input id="profileManager" name="career_manager" maxlength="160">
+          <label for="profileInternalNotes">Observações internas da gestão</label>
+          <textarea id="profileInternalNotes" name="internal_notes" rows="4" maxlength="5000"></textarea>
+          <button class="primary" type="submit">Salvar ficha do artista</button>
+        </form>
+        <p id="artistProfileStatus" class="muted" role="status" aria-live="polite"></p>
+      </section>
       <div class="panel memory-panel">
         <h3>Memória artística</h3>
         <p class="muted">Consulte e mantenha os fatos permanentes de cada artista. As conversas da IA não são apagadas ao editar fatos.</p>
