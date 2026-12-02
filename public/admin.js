@@ -381,25 +381,25 @@
   const spotifyAnalyzeButton = document.getElementById("spotifyAnalyzeButton");
   const spotifyAiAnalysis = document.getElementById("spotifyAiAnalysis");
   function parseSpotifyCsvRows(csvText) {
-    const firstLine = String(csvText).replace(/^\\uFEFF/, "").split(/\\r?\\n/, 1)[0] || "";
+    const firstLine = String(csvText).replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] || "";
     const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
     const matrix = [];
     let row = [], cell = "", quoted = false;
-    const source = String(csvText).replace(/^\\uFEFF/, "");
+    const source = String(csvText).replace(/^\uFEFF/, "");
     for (let i = 0; i < source.length; i++) {
       const char = source[i];
       if (char === '"' && quoted && source[i+1] === '"') { cell += '"'; i++; }
       else if (char === '"') quoted = !quoted;
       else if (char === delimiter && !quoted) { row.push(cell); cell = ""; }
-      else if ((char === "\\n" || char === "\\r") && !quoted) {
-        if (char === "\\r" && source[i+1] === "\\n") i++;
+      else if ((char === "\n" || char === "\r") && !quoted) {
+        if (char === "\r" && source[i+1] === "\n") i++;
         row.push(cell); if (row.some(value => String(value).trim())) matrix.push(row);
         row = []; cell = "";
       } else cell += char;
     }
     row.push(cell); if (row.some(value => String(value).trim())) matrix.push(row);
     if (matrix.length < 2) throw new Error("O CSV não possui linhas de dados.");
-    const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+    const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
     const headers = matrix[0].map(normalize);
     const aliases = {
       date:["date","data","day","dia"],
@@ -418,9 +418,9 @@
     if (!Object.entries(indexes).some(([field,index]) => field !== "date" && index >= 0)) throw new Error("Não reconheci as colunas de indicadores deste CSV.");
     const parseDate = value => {
       const raw = String(value || "").trim();
-      let match = raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+      let match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
       if (match) return match[1]+"-"+match[2].padStart(2,"0")+"-"+match[3].padStart(2,"0");
-      match = raw.match(/^(\\d{1,2})[/. -](\\d{1,2})[/. -](\\d{4})$/);
+      match = raw.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);
       if (match) return match[3]+"-"+match[2].padStart(2,"0")+"-"+match[1].padStart(2,"0");
       return "";
     };
