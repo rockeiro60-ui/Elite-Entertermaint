@@ -644,6 +644,43 @@ async function createProject(request, env) {
   return send({ ok: true, project }, 201);
 }
 
+
+async function getProject(request, env, projectId) {
+  const user = await requireUser(request, env);
+  const project = await env.DB.prepare(
+    "SELECT id, artist_id, title, description, created_at FROM projects WHERE id = ?"
+  ).bind(projectId).first();
+  if (!project) throw new AppError("Projeto não encontrado.", 404);
+  if (user.role !== "admin" && project.artist_id !== user.artist_id) {
+    throw new AppError("Você não tem acesso a este projeto.", 403);
+  }
+  return send({ project });
+}
+
+async function updateProject(request, env, projectId) {
+  checkOrigin(request);
+  const user = await requireUser(request, env);
+  const existing = await env.DB.prepare(
+    "SELECT id, artist_id FROM projects WHERE id = ?"
+  ).bind(projectId).first();
+  if (!existing) throw new AppError("Projeto não encontrado.", 404);
+  if (user.role !== "admin" && existing.artist_id !== user.artist_id) {
+    throw new AppError("Você não tem acesso a este projeto.", 403);
+  }
+  const body = await readBody(request);
+  const title = String(body.title || "").trim();
+  const description = String(body.description || "").trim();
+  if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
+  if (description.length > 12000) throw new AppError("As anotações devem ter no máximo 12.000 caracteres.");
+  await env.DB.prepare(
+    "UPDATE projects SET title = ?, description = ? WHERE id = ?"
+  ).bind(title, description, projectId).run();
+  const project = await env.DB.prepare(
+    "SELECT id, artist_id, title, description, created_at FROM projects WHERE id = ?"
+  ).bind(projectId).first();
+  return send({ ok: true, project });
+}
+
 async function assistant(request, env) {
   checkOrigin(request);
   requireDB(env);
@@ -831,6 +868,14 @@ export default {
           checkOrigin(request);
           return await createProject(request, env);
         }
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      const projectMatch = path.match(/^\\/api\\/projects\\/([^/]+)$/);
+      if (projectMatch) {
+        const projectId = decodeURIComponent(projectMatch[1]);
+        if (method === "GET") return await getProject(request, env, projectId);
+        if (method === "PUT") return await updateProject(request, env, projectId);
         throw new AppError("Método não permitido.", 405);
       }
 
