@@ -399,6 +399,15 @@
         <p class="muted">Cada IA tem uma função exclusiva e prepara propostas. Nenhuma executa ações externas ou decisões sem aprovação da direção.</p>
         <div id="departmentAgentGrid" class="department-agent-grid"><p class="muted">Carregando departamentos...</p></div>
         <p id="departmentAgentStatus" class="muted" role="status" aria-live="polite"></p>
+        <section id="departmentChatPanel" class="department-chat-panel" hidden aria-label="Conversa do departamento">
+          <div class="department-chat-heading"><div><div class="eyebrow orange">ESPAÇO DE TRABALHO</div><h3 id="departmentChatTitle">Departamento</h3></div><button id="departmentChatClose" type="button" class="department-chat-close">Voltar aos departamentos</button></div>
+          <div id="departmentChatMessages" class="department-chat-messages" aria-live="polite"><p class="muted">Selecione um departamento para começar.</p></div>
+          <form id="departmentChatForm" class="department-chat-form">
+            <label for="departmentChatInput">Sua mensagem</label>
+            <textarea id="departmentChatInput" rows="3" maxlength="20000" required placeholder="Descreva o que você precisa desenvolver neste departamento..."></textarea>
+            <div class="department-chat-actions"><p id="departmentChatStatus" class="muted" role="status" aria-live="polite">As respostas são sugestões e propostas, não decisões executadas.</p><button id="departmentChatSend" class="primary" type="submit">Enviar para a IA</button></div>
+          </form>
+        </section>
       </section>
     </section>
 
