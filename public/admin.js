@@ -17,13 +17,90 @@
     if (!departmentGrid || document.body.dataset.role !== "admin") return;
     try {
       const result = await request("/api/admin/departments");
-      departmentGrid.innerHTML = result.departments.map(dept => '<article class="department-agent-card"><div class="department-agent-top"><span class="department-agent-mark">✦</span><span class="department-agent-state">IA especializada · base definida</span></div><h4>' + escapeHtml(dept.name) + '</h4><b>' + escapeHtml(dept.role) + '</b><p>' + escapeHtml(dept.description) + '</p><small><strong>Limite de atuação:</strong> ' + escapeHtml(dept.scope) + '</small></article>').join("");
-      departmentStatus.textContent = result.departments.length + " departamentos configurados. A conexão individual das IAs e o fluxo de aprovação serão ativados nas próximas etapas.";
+      departmentGrid.innerHTML = result.departments.map(dept => '<article class="department-agent-card"><div class="department-agent-top"><span class="department-agent-mark">✦</span><span class="department-agent-state">IA especializada</span></div><h4>' + escapeHtml(dept.name) + '</h4><b>' + escapeHtml(dept.role) + '</b><p>' + escapeHtml(dept.description) + '</p><small><strong>Limite de atuação:</strong> ' + escapeHtml(dept.scope) + '</small><button type="button" class="department-open-button" data-open-department="' + escapeHtml(dept.id) + '">Abrir departamento →</button></article>').join("");
+      departmentStatus.textContent = result.departments.length + " departamentos disponíveis. Cada um tem conversa e histórico próprios.";
     } catch (error) {
       departmentStatus.textContent = error.message;
       departmentGrid.innerHTML = '<p class="muted">Não foi possível carregar os departamentos.</p>';
     }
   }
+
+
+  const departmentChatPanel = document.getElementById("departmentChatPanel");
+  const departmentChatMessages = document.getElementById("departmentChatMessages");
+  const departmentChatTitle = document.getElementById("departmentChatTitle");
+  const departmentChatForm = document.getElementById("departmentChatForm");
+  const departmentChatInput = document.getElementById("departmentChatInput");
+  const departmentChatStatus = document.getElementById("departmentChatStatus");
+  const departmentChatSend = document.getElementById("departmentChatSend");
+  let activeDepartmentId = "";
+
+  function renderDepartmentMessages(messages) {
+    if (!messages.length) {
+      departmentChatMessages.innerHTML = '<p class="muted">Esta conversa ainda está vazia. Envie a primeira mensagem para começar.</p>';
+      return;
+    }
+    departmentChatMessages.innerHTML = messages.map(message =>
+      '<article class="department-chat-message ' + (message.role === "user" ? "from-user" : "from-ai") + '"><b>' +
+      (message.role === "user" ? "Você" : "IA do departamento") +
+      '</b><p>' + escapeHtml(message.content).replace(/\n/g, "<br>") + '</p></article>'
+    ).join("");
+    departmentChatMessages.scrollTop = departmentChatMessages.scrollHeight;
+  }
+
+  async function openDepartmentChat(departmentId, departmentName) {
+    activeDepartmentId = departmentId;
+    departmentChatTitle.textContent = departmentName;
+    departmentChatPanel.hidden = false;
+    departmentGrid.hidden = true;
+    departmentStatus.hidden = true;
+    departmentChatMessages.innerHTML = '<p class="muted">Carregando conversa...</p>';
+    departmentChatStatus.textContent = "Histórico individual deste departamento.";
+    try {
+      const data = await request("/api/departments/" + encodeURIComponent(departmentId) + "/chat");
+      renderDepartmentMessages(data.messages || []);
+      departmentChatInput.focus();
+    } catch (error) {
+      departmentChatMessages.innerHTML = '<p class="muted">' + escapeHtml(error.message) + '</p>';
+    }
+  }
+
+  if (departmentGrid) departmentGrid.addEventListener("click", event => {
+    const button = event.target.closest("[data-open-department]");
+    if (!button) return;
+    const card = button.closest(".department-agent-card");
+    const name = card?.querySelector("h4")?.textContent || "Departamento";
+    openDepartmentChat(button.dataset.openDepartment, name);
+  });
+
+  document.getElementById("departmentChatClose")?.addEventListener("click", () => {
+    activeDepartmentId = "";
+    departmentChatPanel.hidden = true;
+    departmentGrid.hidden = false;
+    departmentStatus.hidden = false;
+  });
+
+  departmentChatForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const prompt = departmentChatInput.value.trim();
+    if (!prompt || !activeDepartmentId) return;
+    departmentChatSend.disabled = true;
+    departmentChatStatus.textContent = "A IA está preparando uma resposta...";
+    try {
+      await request("/api/departments/" + encodeURIComponent(activeDepartmentId) + "/chat", {
+        method: "POST", body: JSON.stringify({ prompt })
+      });
+      departmentChatInput.value = "";
+      const history = await request("/api/departments/" + encodeURIComponent(activeDepartmentId) + "/chat");
+      renderDepartmentMessages(history.messages || []);
+      departmentChatStatus.textContent = "Resposta recebida. Revise qualquer recomendação antes de tomar uma decisão.";
+    } catch (error) {
+      departmentChatStatus.textContent = error.message;
+    } finally {
+      departmentChatSend.disabled = false;
+      departmentChatInput.focus();
+    }
+  });
 
   async function load() {
     if (document.body.dataset.role !== "admin") return;
