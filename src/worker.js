@@ -722,17 +722,7 @@ async function saveArtistMemory(artistId, prompt, answer, env) {
     "INSERT INTO artist_memory (id, artist_id, content) VALUES (?, ?, ?)"
   ).bind(crypto.randomUUID(), artistId, content).run();
 
-  await env.DB.prepare(`
-    DELETE FROM artist_memory
-    WHERE artist_id = ?
-      AND content LIKE 'CONVERSA:%'
-      AND id NOT IN (
-        SELECT id FROM artist_memory
-        WHERE artist_id = ? AND content LIKE 'CONVERSA:%'
-        ORDER BY created_at DESC
-        LIMIT 30
-      )
-  `).bind(artistId, artistId).run();
+  // O histórico de conversas é preservado integralmente; a interface carrega em páginas.
 }
 
 async function updateArtistFacts(artistId, prompt, env) {
@@ -888,14 +878,37 @@ async function listArtistConversations(request, env) {
   if (user.role !== "artist" || !user.artist_id) {
     throw new AppError("Este histórico está disponível somente na conta do artista.", 403);
   }
-  const conversations = await env.DB.prepare(`
-    SELECT id, content, created_at
-    FROM artist_memory
-    WHERE artist_id = ? AND content LIKE 'CONVERSA:%'
-    ORDER BY created_at DESC
-    LIMIT 30
-  `).bind(user.artist_id).all();
-  return send({ conversations: conversations.results || [] });
+  const url = new URL(request.url);
+  const requestedLimit = Number(url.searchParams.get("limit") || 10);
+  const requestedOffset = Number(url.searchParams.get("offset") || 0);
+  const limit = Number.isFinite(requestedLimit)
+    ? Math.min(25, Math.max(1, Math.floor(requestedLimit)))
+    : 10;
+  const offset = Number.isFinite(requestedOffset)
+    ? Math.max(0, Math.floor(requestedOffset))
+    : 0;
+  const [page, total] = await Promise.all([
+    env.DB.prepare(`
+      SELECT id, content, created_at
+      FROM artist_memory
+      WHERE artist_id = ? AND content LIKE 'CONVERSA:%'
+      ORDER BY created_at DESC, id DESC
+      LIMIT ? OFFSET ?
+    `).bind(user.artist_id, limit, offset).all(),
+    env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM artist_memory
+      WHERE artist_id = ? AND content LIKE 'CONVERSA:%'
+    `).bind(user.artist_id).first()
+  ]);
+  const conversations = page.results || [];
+  const totalCount = Number(total?.total || 0);
+  return send({
+    conversations,
+    total: totalCount,
+    nextOffset: offset + conversations.length,
+    hasMore: offset + conversations.length < totalCount
+  });
 }
 
 async function listMemoryFacts(request, env) {
