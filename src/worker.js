@@ -843,6 +843,80 @@ async function updateArtistFacts(artistId, prompt, env) {
   await env.DB.batch(statements);
 }
 
+
+async function resolveMemoryArtist(request, env, body = {}) {
+  const user = await requireUser(request, env);
+  const url = new URL(request.url);
+  const artistId = user.role === "admin"
+    ? String(body.artist_id || url.searchParams.get("artist_id") || "")
+    : String(user.artist_id || "");
+  if (!artistId) throw new AppError("Selecione um artista para gerenciar a memória.");
+  const artist = await env.DB.prepare(
+    "SELECT id, name FROM artists WHERE id = ?"
+  ).bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  return { user, artist };
+}
+
+async function listMemoryFacts(request, env) {
+  const { artist } = await resolveMemoryArtist(request, env);
+  const facts = await env.DB.prepare(`
+    SELECT id, content, created_at
+    FROM artist_memory
+    WHERE artist_id = ? AND content LIKE 'FATO:%'
+    ORDER BY created_at DESC
+  `).bind(artist.id).all();
+  return send({ artist, facts: facts.results || [] });
+}
+
+async function createMemoryFact(request, env) {
+  checkOrigin(request);
+  const body = await readBody(request);
+  const { artist } = await resolveMemoryArtist(request, env, body);
+  const category = String(body.category || "").trim();
+  const value = String(body.value || "").trim();
+  if (!category || category.length > 80) throw new AppError("Informe uma categoria de até 80 caracteres.");
+  if (!value || value.length > 1000) throw new AppError("Informe um fato de até 1.000 caracteres.");
+  const id = crypto.randomUUID();
+  const content = "FATO: " + category + ": " + value;
+  await env.DB.prepare(
+    "INSERT INTO artist_memory (id, artist_id, content) VALUES (?, ?, ?)"
+  ).bind(id, artist.id, content).run();
+  return send({ ok: true, fact: { id, content } }, 201);
+}
+
+async function updateMemoryFact(request, env, factId) {
+  checkOrigin(request);
+  const body = await readBody(request);
+  const { artist } = await resolveMemoryArtist(request, env, body);
+  const existing = await env.DB.prepare(`
+    SELECT id FROM artist_memory
+    WHERE id = ? AND artist_id = ? AND content LIKE 'FATO:%'
+  `).bind(factId, artist.id).first();
+  if (!existing) throw new AppError("Fato não encontrado.", 404);
+  const category = String(body.category || "").trim();
+  const value = String(body.value || "").trim();
+  if (!category || category.length > 80) throw new AppError("Informe uma categoria de até 80 caracteres.");
+  if (!value || value.length > 1000) throw new AppError("Informe um fato de até 1.000 caracteres.");
+  const content = "FATO: " + category + ": " + value;
+  await env.DB.prepare(
+    "UPDATE artist_memory SET content = ? WHERE id = ? AND artist_id = ?"
+  ).bind(content, factId, artist.id).run();
+  return send({ ok: true, fact: { id: factId, content } });
+}
+
+async function deleteMemoryFact(request, env, factId) {
+  checkOrigin(request);
+  const body = await readBody(request);
+  const { artist } = await resolveMemoryArtist(request, env, body);
+  const result = await env.DB.prepare(`
+    DELETE FROM artist_memory
+    WHERE id = ? AND artist_id = ? AND content LIKE 'FATO:%'
+  `).bind(factId, artist.id).run();
+  if (result.meta.changes !== 1) throw new AppError("Fato não encontrado.", 404);
+  return send({ ok: true });
+}
+
 async function assistant(request, env) {
   checkOrigin(request);
   requireDB(env);
@@ -1077,6 +1151,21 @@ export default {
         const projectId = decodeURIComponent(projectMatch[1]);
         if (method === "GET") return await getProject(request, env, projectId);
         if (method === "PUT") return await updateProject(request, env, projectId);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+
+      if (path === "/api/memory") {
+        if (method === "GET") return await listMemoryFacts(request, env);
+        if (method === "POST") return await createMemoryFact(request, env);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      const memoryMatch = path.match(/^\\/api\\/memory\\/([^/]+)$/);
+      if (memoryMatch) {
+        const factId = decodeURIComponent(memoryMatch[1]);
+        if (method === "PUT") return await updateMemoryFact(request, env, factId);
+        if (method === "DELETE") return await deleteMemoryFact(request, env, factId);
         throw new AppError("Método não permitido.", 405);
       }
 
