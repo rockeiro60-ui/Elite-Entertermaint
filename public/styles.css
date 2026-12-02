@@ -73,3 +73,47 @@
 .proposal-actions button:last-child{border-color:#653238;color:#ffb6bd}
 .proposal-actions button:disabled{opacity:.55;cursor:wait}
 @media(max-width:650px){.proposal-card{padding:15px}.proposal-actions{flex-direction:column}.proposal-actions button{width:100%}}
+
+
+/* Spotify Analytics — painel visual do perfil do artista */
+.spotify-profile-panel{position:relative;margin-top:30px;padding:0;overflow:hidden;border:1px solid #382326;border-radius:18px;background:radial-gradient(ellipse at 85% 0%,rgba(180,28,39,.16),transparent 38%),#0d0d0f;box-shadow:0 18px 55px rgba(0,0,0,.28)}
+.spotify-showcase{position:relative;min-height:220px;overflow:hidden;background:#1b1012}
+.spotify-showcase-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(1px);opacity:.45;transform:scale(1.04)}
+.spotify-showcase-cover-empty{background:radial-gradient(circle at 75% 20%,#68242b,transparent 42%),linear-gradient(120deg,#261115,#090909 72%)}
+.spotify-showcase-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,8,9,.94),rgba(8,8,9,.68) 60%,rgba(8,8,9,.25)),linear-gradient(0deg,rgba(8,8,9,.65),transparent)}
+.spotify-showcase-content{position:relative;z-index:1;min-height:220px;display:flex;align-items:center;gap:20px;padding:28px 32px}
+.spotify-showcase-avatar{width:94px;height:94px;flex:0 0 94px;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.28);box-shadow:0 8px 28px #0009}
+.spotify-avatar-empty{display:grid;place-items:center;background:#35151a;color:#fff;font-size:38px;font-weight:900}
+.spotify-showcase-content .eyebrow{color:#f08b91}
+.spotify-showcase-content h3{font-size:clamp(24px,3vw,34px);margin:6px 0 3px;letter-spacing:-.035em}
+.spotify-showcase-content p{margin:0;color:#d0c5c4;font-size:13px}
+.spotify-vinyl{width:126px;height:126px;flex:0 0 126px;margin-left:auto;border-radius:50%;background:repeating-radial-gradient(circle,#171719 0 3px,#242427 4px 5px,#101012 6px 9px);box-shadow:0 8px 30px #0009;display:grid;place-items:center;animation:spotify-vinyl-spin 18s linear infinite}
+.spotify-vinyl span{width:35px;height:35px;border-radius:50%;background:radial-gradient(circle,#f3d4d3 0 3px,#a82b35 4px 17px,#280e12 18px);border:2px solid #171719}
+@keyframes spotify-vinyl-spin{to{transform:rotate(360deg)}}
+.spotify-panel-intro{padding:22px 26px 7px}
+.spotify-panel-intro>div{display:flex;align-items:center;gap:9px}
+.spotify-live-dot{width:8px;height:8px;border-radius:50%;background:#ee4b55;box-shadow:0 0 0 5px #ee4b5520}
+.spotify-panel-intro p{margin:8px 0 0;font-size:12px}
+.spotify-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px 26px 22px}
+.spotify-metric-card{position:relative;min-height:118px;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;padding:16px;background:linear-gradient(145deg,#1b191b,#111113);border:1px solid #30282a;border-radius:12px;overflow:hidden}
+.spotify-metric-card:after{content:"";position:absolute;width:70px;height:70px;right:-25px;top:-25px;border-radius:50%;background:#e5393510}
+.spotify-metric-card small{color:#a9a0a0;font-size:11px}
+.spotify-metric-card strong{font-size:clamp(21px,2.5vw,29px);letter-spacing:-.04em;font-weight:750;color:#fff}
+.spotify-metric-symbol{position:absolute;right:14px;top:12px;color:#f06a72;font-size:18px}
+.spotify-metric-featured{background:linear-gradient(135deg,#521c24,#211114 82%);border-color:#87313b}
+.spotify-metric-featured strong{font-size:clamp(25px,3vw,35px)}
+.spotify-chart-card{margin:0 26px 20px;padding:19px 20px 13px;border:1px solid #30282a;border-radius:13px;background:linear-gradient(140deg,#171416,#101012)}
+.spotify-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.spotify-chart-heading h4{margin:5px 0 0;font-size:16px}
+.spotify-chart-tag{font-size:9px;letter-spacing:.14em;color:#e9a1a5;border:1px solid #653238;border-radius:30px;padding:6px 9px}
+.spotify-bars{height:130px;display:flex;align-items:stretch;gap:clamp(5px,1.2vw,13px);padding:15px 3px 0;overflow:hidden}
+.spotify-bar-column{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px}
+.spotify-bar-track{height:91px;width:min(100%,28px);display:flex;align-items:flex-end;border-radius:5px 5px 2px 2px;background:#292124;overflow:hidden}
+.spotify-bar-fill{display:block;width:100%;min-height:4px;border-radius:5px 5px 2px 2px;background:linear-gradient(0deg,#9f202b,#f0646b);box-shadow:0 0 14px #e5393540}
+.spotify-bar-column small{font-size:9px;color:#81787a;white-space:nowrap}
+.spotify-chart-foot{display:flex;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid #2c2527;color:#8f8587;font-size:10px}
+.spotify-chart-foot span:last-child{color:#e6a0a4}
+.spotify-updated{padding:0 26px 20px;margin:0;font-size:11px}
+@media(max-width:800px){.spotify-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.spotify-vinyl{width:90px;height:90px;flex-basis:90px}}
+@media(max-width:520px){.spotify-showcase-content{min-height:190px;padding:20px 17px;gap:13px}.spotify-showcase{min-height:190px}.spotify-showcase-avatar{width:70px;height:70px;flex-basis:70px}.spotify-vinyl{display:none}.spotify-panel-intro{padding:18px 16px 5px}.spotify-metric-grid{padding:12px 16px 18px;gap:8px}.spotify-metric-card{min-height:100px;padding:12px}.spotify-chart-card{margin:0 16px 16px;padding:15px 12px 11px}.spotify-bars{gap:4px}.spotify-bar-column small{font-size:8px}.spotify-updated{padding:0 16px 17px}}
+@media(prefers-reduced-motion:reduce){.spotify-vinyl{animation:none}}
