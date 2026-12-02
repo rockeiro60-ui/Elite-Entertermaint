@@ -385,7 +385,17 @@ async function setupAdmin(request, env) {
     );
   }
 
-  const passwordHash = await hashPassword(password);
+  let setupStage = "geracao_da_senha";
+
+  let passwordHash;
+  try {
+    passwordHash = await hashPassword(password);
+  } catch (error) {
+    console.error("Falha no cadastro ELITE:", setupStage, error);
+    throw new AppError("Falha interna no cadastro (etapa: geracao_da_senha).", 500);
+  }
+
+  setupStage = "gravacao_no_banco";
 
   try {
     const result = await env.DB.prepare(`
@@ -418,20 +428,27 @@ async function setupAdmin(request, env) {
       throw error;
     }
 
-    const existingAdmin = await env.DB.prepare(`
-      SELECT id FROM users
-      WHERE role = 'admin'
-      LIMIT 1
-    `).first();
+    console.error("Falha no cadastro ELITE:", setupStage, error);
 
-    if (existingAdmin) {
-      throw new AppError(
-        "O administrador inicial já foi criado.",
-        409
-      );
+    try {
+      const existingAdmin = await env.DB.prepare(`
+        SELECT id FROM users
+        WHERE role = 'admin'
+        LIMIT 1
+      `).first();
+
+      if (existingAdmin) {
+        throw new AppError(
+          "O administrador inicial já foi criado.",
+          409
+        );
+      }
+    } catch (checkError) {
+      if (checkError instanceof AppError) throw checkError;
+      console.error("Falha ao verificar administrador ELITE:", checkError);
     }
 
-    throw error;
+    throw new AppError("Falha interna no cadastro (etapa: gravacao_no_banco).", 500);
   }
 
   return send({
