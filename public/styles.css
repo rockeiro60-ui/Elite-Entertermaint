@@ -117,3 +117,9 @@
 @media(max-width:800px){.spotify-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.spotify-vinyl{width:90px;height:90px;flex-basis:90px}}
 @media(max-width:520px){.spotify-showcase-content{min-height:190px;padding:20px 17px;gap:13px}.spotify-showcase{min-height:190px}.spotify-showcase-avatar{width:70px;height:70px;flex-basis:70px}.spotify-vinyl{display:none}.spotify-panel-intro{padding:18px 16px 5px}.spotify-metric-grid{padding:12px 16px 18px;gap:8px}.spotify-metric-card{min-height:100px;padding:12px}.spotify-chart-card{margin:0 16px 16px;padding:15px 12px 11px}.spotify-bars{gap:4px}.spotify-bar-column small{font-size:8px}.spotify-updated{padding:0 16px 17px}}
 @media(prefers-reduced-motion:reduce){.spotify-vinyl{animation:none}}
+
+
+/* Marca Spotify no cabeçalho das estatísticas */
+.spotify-showcase-content h3{display:flex;align-items:center;gap:11px}
+.spotify-brand-mark{display:inline-block;width:31px;height:31px;flex:0 0 31px;filter:drop-shadow(0 3px 8px rgba(29,185,84,.22))}
+@media(max-width:520px){.spotify-brand-mark{width:26px;height:26px;flex-basis:26px}}
