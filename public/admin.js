@@ -45,7 +45,7 @@
     cancelMemoryEdit.hidden = true;
   }
   function parseMemoryFact(content) {
-    const cleaned = String(content || "").replace(/^FATO:\\s*/, "");
+    const cleaned = String(content || "").replace(/^FATO:\s*/, "");
     const split = cleaned.indexOf(":");
     return split < 0 ? { category: "Geral", value: cleaned } :
       { category: cleaned.slice(0, split).trim(), value: cleaned.slice(split + 1).trim() };
