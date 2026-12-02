@@ -45,7 +45,7 @@ const commands = [
 ['Escolher o estilo pelo nome','Personalização','Aprovado o corte. Pro estilo quero: legenda [LEGENDA], gancho [GANCHO] com o texto "[TEXTO DO GANCHO]" e cor de destaque [COR].'],
 ['Conferir antes de postar','Revisão','Antes de eu postar, confere o vídeo final da pasta [PASTA DOS VÍDEOS]: tem alguma frase, texto ou imagem que a Meta pode reprovar? Me diz o que trocar.']
 ];
-const titles={home:'Painel inicial',assistant:'Assistente IA',music:'Laboratório musical',video:'Editor de vídeos',library:'Biblioteca de comandos',styles:'Estilos visuais',projects:'Projetos e histórico',favorites:'Favoritos',admin:'Administração','artist-memory':'Minha memória artística','artist-history':'Histórico da IA'};
+const titles={home:'Painel inicial',assistant:'Assistente IA',music:'Laboratório musical',video:'Editor de vídeos',library:'Biblioteca de comandos',styles:'Estilos visuais',projects:'Projetos e histórico',songs:'Biblioteca de músicas',favorites:'Favoritos',admin:'Administração','artist-memory':'Minha memória artística','artist-history':'Histórico da IA'};
 let favorites=JSON.parse(localStorage.getItem('elite-favs')||'[]');
 function show(view){document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));document.getElementById('view-'+view).classList.add('active');document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===view));document.getElementById('pageTitle').textContent=titles[view];if(view==='favorites')renderFavorites();}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
@@ -110,4 +110,31 @@ if(musicCreateButton){
     document.getElementById('aiStatus').textContent='Seu briefing do Laboratório Musical está pronto para enviar.';
     document.getElementById('prompt').focus();
   });
+}
+
+
+// Biblioteca de músicas: cada conta de artista acessa somente seu próprio catálogo.
+const songForm=document.getElementById('songForm');
+if(songForm){
+  const songTitle=document.getElementById('songTitle');
+  const songLyrics=document.getElementById('songLyrics');
+  const songStatus=document.getElementById('songStatus');
+  const songMessage=document.getElementById('songStatusMessage');
+  const songsList=document.getElementById('songsList');
+  const songArtist=document.getElementById('songArtist');
+  const songSave=document.getElementById('saveSong');
+  const songCancel=document.getElementById('cancelSongEdit');
+  let songUser=null;
+  let editingSongId=null;
+  const songEscape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const songRequest=async(url,options={})=>{const response=await fetch(url,{credentials:'same-origin',...options,headers:{...(options.headers||{}),...(options.body?{'Content-Type':'application/json'}:{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Não foi possível acessar a biblioteca.');return data;};
+  const statusLabel=value=>({'rascunho':'Rascunho','em_producao':'Em produção','lancada':'Lançada'}[value]||'Rascunho');
+  function resetSongForm(){editingSongId=null;songForm.reset();songStatus.value='rascunho';songSave.textContent='Salvar música';songCancel.hidden=true;}
+  async function loadSongArtists(){if(songUser?.role!=='admin')return;try{const data=await songRequest('/api/admin/dashboard');const selected=songArtist.value;songArtist.innerHTML='<option value="">Selecione o artista</option>'+data.artists.map(a=>'<option value="'+songEscape(a.id)+'">'+songEscape(a.name)+'</option>').join('');if(data.artists.some(a=>a.id===selected))songArtist.value=selected;}catch(error){songMessage.textContent=error.message;}}
+  async function renderSongs(){if(!songUser){songsList.innerHTML='<p class="muted">Entre para visualizar suas músicas.</p>';return;}try{let url='/api/songs';if(songUser.role==='admin'){if(!songArtist.value){songsList.innerHTML='<p class="muted">Selecione um artista para visualizar a biblioteca.</p>';return;}url+='?artist_id='+encodeURIComponent(songArtist.value);}const data=await songRequest(url);songsList.innerHTML=data.songs.map(song=>'<article class="song-card"><div class="song-card-head"><strong>'+songEscape(song.title)+'</strong><span class="song-badge status-'+songEscape(song.status)+'">'+statusLabel(song.status)+'</span></div><p class="muted">Atualizada em '+songEscape(song.updated_at||song.created_at||'')+'</p><p class="song-preview">'+songEscape(song.lyrics||'Sem letra adicionada ainda.').slice(0,240)+'</p><button type="button" class="song-edit" data-song-id="'+songEscape(song.id)+'">Abrir e editar →</button></article>').join('')||'<p class="muted">Nenhuma música cadastrada ainda. Crie a primeira acima.</p>';songsList.querySelectorAll('[data-song-id]').forEach(button=>button.addEventListener('click',()=>openSong(button.dataset.songId)));}catch(error){songMessage.textContent=error.message;}}
+  async function openSong(id){try{songMessage.textContent='Abrindo música...';const data=await songRequest('/api/songs/'+encodeURIComponent(id));editingSongId=data.song.id;songTitle.value=data.song.title||'';songLyrics.value=data.song.lyrics||'';songStatus.value=data.song.status||'rascunho';songSave.textContent='Salvar alterações';songCancel.hidden=false;songMessage.textContent='Música aberta para edição.';songTitle.focus();}catch(error){songMessage.textContent=error.message;}}
+  songForm.addEventListener('submit',async event=>{event.preventDefault();const title=songTitle.value.trim();if(!title){songMessage.textContent='Informe o título da música.';return;}if(songUser?.role==='admin'&&!songArtist.value){songMessage.textContent='Selecione um artista antes de salvar.';return;}const body={title,lyrics:songLyrics.value,status:songStatus.value};if(songUser?.role==='admin'&&!editingSongId)body.artist_id=songArtist.value;songSave.disabled=true;songMessage.textContent=editingSongId?'Salvando alterações...':'Salvando música...';try{let url='/api/songs',method='POST';if(editingSongId){url+='/'+encodeURIComponent(editingSongId);method='PUT';}await songRequest(url,{method,body:JSON.stringify(body)});songMessage.textContent=editingSongId?'Alterações salvas.':'Música salva na biblioteca.';resetSongForm();await renderSongs();}catch(error){songMessage.textContent=error.message;}finally{songSave.disabled=false;}});
+  songCancel.addEventListener('click',()=>{resetSongForm();songMessage.textContent='Edição cancelada.';});
+  songArtist.addEventListener('change',()=>{resetSongForm();renderSongs();});
+  window.addEventListener('elite:authenticated',event=>{songUser=event.detail?.user||null;document.getElementById('songArtistWrap').hidden=songUser?.role!=='admin';if(songUser?.role==='admin')loadSongArtists().then(renderSongs);else renderSongs();});
 }
