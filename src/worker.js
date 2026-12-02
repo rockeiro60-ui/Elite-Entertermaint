@@ -695,7 +695,9 @@ async function loadArtistMemory(artistId, env) {
     env.DB.prepare(`
       SELECT content, created_at
       FROM artist_memory
-      WHERE artist_id = ? AND content LIKE 'CONVERSA:%'
+      WHERE artist_id = ?
+        AND (content LIKE 'CONVERSA:%'
+          OR (content NOT LIKE 'FATO:%' AND content NOT LIKE 'CONVERSA:%'))
       ORDER BY created_at DESC
       LIMIT 8
     `).bind(artistId).all()
@@ -769,6 +771,14 @@ async function updateArtistFacts(artistId, prompt, env) {
         ].join("\n"),
         input: JSON.stringify({
           fatos_existentes: existingFacts,
+          conversas_anteriores_para_contexto: (await env.DB.prepare(`
+            SELECT content FROM artist_memory
+            WHERE artist_id = ?
+              AND content NOT LIKE 'FATO:%'
+              AND content NOT LIKE 'CONVERSA:%'
+            ORDER BY created_at DESC
+            LIMIT 8
+          `).bind(artistId).all()).results || [],
           mensagem_mais_recente_do_artista: String(prompt || "").slice(0, 6000)
         })
       }),
