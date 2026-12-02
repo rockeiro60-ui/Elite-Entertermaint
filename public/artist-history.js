@@ -14,8 +14,8 @@
   }[c]));
 
   function renderConversation(item) {
-    const content = String(item.content || "").replace(/^CONVERSA:\\s*/, "");
-    const match = content.match(/^PEDIDO DO ARTISTA:\\s*([\\s\\S]*?)\\n\\nRESPOSTA DA ELITE:\\s*([\\s\\S]*)$/);
+    const content = String(item.content || "").replace(/^CONVERSA:\s*/, "");
+    const match = content.match(/^PEDIDO DO ARTISTA:\s*([\s\S]*?)\n\nRESPOSTA DA ELITE:\s*([\s\S]*)$/);
     const prompt = match ? match[1] : content;
     const answer = match ? match[2] : "";
     const date = item.created_at ? new Date(String(item.created_at).replace(" ", "T") + "Z") : null;
