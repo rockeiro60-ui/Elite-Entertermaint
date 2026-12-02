@@ -535,6 +535,71 @@ async function logout(request, env) {
   });
 }
 
+
+async function requireAdmin(request, env) {
+  requireDB(env);
+  const user = await currentUser(request, env);
+  if (!user) throw new AppError("Faça login para continuar.", 401);
+  if (user.role !== "admin") throw new AppError("Acesso restrito ao administrador.", 403);
+  return user;
+}
+
+async function adminDashboard(request, env) {
+  await requireAdmin(request, env);
+  const [artists, users] = await Promise.all([
+    env.DB.prepare("SELECT id, name, created_at FROM artists ORDER BY name").all(),
+    env.DB.prepare(`
+      SELECT u.id, u.name, u.email, u.role, u.artist_id, u.created_at,
+             a.name AS artist_name
+      FROM users u
+      LEFT JOIN artists a ON a.id = u.artist_id
+      ORDER BY u.created_at DESC
+    `).all()
+  ]);
+  return send({ artists: artists.results || [], users: users.results || [] });
+}
+
+async function createArtist(request, env) {
+  await requireAdmin(request, env);
+  const body = await readBody(request);
+  const name = String(body.name || "").trim();
+  if (!name || name.length > 100) throw new AppError("Informe um nome de artista válido.");
+  const id = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO artists (id, name) VALUES (?, ?)").bind(id, name).run();
+  return send({ ok: true, artist: { id, name } }, 201);
+}
+
+async function createManagedUser(request, env) {
+  await requireAdmin(request, env);
+  const body = await readBody(request);
+  const name = String(body.name || "").trim();
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+  const role = String(body.role || "");
+  const artistId = String(body.artist_id || "");
+  if (!name || name.length > 100) throw new AppError("Informe um nome válido.");
+  if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new AppError("Informe um e-mail válido.");
+  if (password.length < 12 || password.length > 128) throw new AppError("A senha deve ter entre 12 e 128 caracteres.");
+  if (!["team", "artist"].includes(role)) throw new AppError("Perfil de acesso inválido.");
+  if (!artistId) throw new AppError("Selecione o artista ao qual esta conta terá acesso.");
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.");
+  const passwordHash = await hashPassword(password);
+  const id = crypto.randomUUID();
+  try {
+    await env.DB.prepare(`
+      INSERT INTO users (id, name, email, password_hash, role, artist_id)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).bind(id, name, email, passwordHash, role, artistId).run();
+  } catch (error) {
+    if (String(error.message || "").toLowerCase().includes("unique")) {
+      throw new AppError("Este e-mail já está cadastrado.", 409);
+    }
+    throw error;
+  }
+  return send({ ok: true, user: { id, name, email, role, artist_id: artistId } }, 201);
+}
+
 async function assistant(request, env) {
   checkOrigin(request);
   requireDB(env);
@@ -695,6 +760,25 @@ export default {
         }
 
         return await logout(request, env);
+      }
+
+
+      if (path === "/api/admin/dashboard") {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        checkOrigin(request);
+        return await adminDashboard(request, env);
+      }
+
+      if (path === "/api/admin/artists") {
+        if (method !== "POST") throw new AppError("Método não permitido.", 405);
+        checkOrigin(request);
+        return await createArtist(request, env);
+      }
+
+      if (path === "/api/admin/users") {
+        if (method !== "POST") throw new AppError("Método não permitido.", 405);
+        checkOrigin(request);
+        return await createManagedUser(request, env);
       }
 
       if (path === "/api/assistant") {
