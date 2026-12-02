@@ -683,6 +683,91 @@ async function updateProject(request, env, projectId) {
   return send({ ok: true, project });
 }
 
+
+async function resolveSongArtist(request, env, requestedArtistId = "") {
+  const user = await requireUser(request, env);
+  const artistId = user.role === "admin"
+    ? String(requestedArtistId || "")
+    : String(user.artist_id || "");
+  if (!artistId) throw new AppError("Selecione um artista para acessar a biblioteca.");
+  const artist = await env.DB.prepare("SELECT id, name FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  return { user, artist };
+}
+
+async function listSongs(request, env) {
+  const url = new URL(request.url);
+  const { artist } = await resolveSongArtist(request, env, url.searchParams.get("artist_id"));
+  const songs = await env.DB.prepare(`
+    SELECT id, artist_id, title, lyrics, status, created_at, updated_at
+    FROM songs WHERE artist_id = ?
+    ORDER BY updated_at DESC, created_at DESC
+  `).bind(artist.id).all();
+  return send({ artist, songs: songs.results || [] });
+}
+
+async function createSong(request, env) {
+  checkOrigin(request);
+  const body = await readBody(request);
+  const { artist } = await resolveSongArtist(request, env, body.artist_id);
+  const title = String(body.title || "").trim();
+  const lyrics = String(body.lyrics || "");
+  const status = String(body.status || "rascunho");
+  if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
+  if (lyrics.length > 30000) throw new AppError("A letra deve ter no máximo 30.000 caracteres.");
+  if (!["rascunho", "em_producao", "lancada"].includes(status)) throw new AppError("Status inválido.");
+  const id = crypto.randomUUID();
+  await env.DB.prepare(`
+    INSERT INTO songs (id, artist_id, title, lyrics, status)
+    VALUES (?, ?, ?, ?, ?)
+  `).bind(id, artist.id, title, lyrics, status).run();
+  const song = await env.DB.prepare(`
+    SELECT id, artist_id, title, lyrics, status, created_at, updated_at
+    FROM songs WHERE id = ?
+  `).bind(id).first();
+  return send({ ok: true, song }, 201);
+}
+
+async function getSong(request, env, songId) {
+  const user = await requireUser(request, env);
+  const song = await env.DB.prepare(`
+    SELECT id, artist_id, title, lyrics, status, created_at, updated_at
+    FROM songs WHERE id = ?
+  `).bind(songId).first();
+  if (!song) throw new AppError("Música não encontrada.", 404);
+  if (user.role !== "admin" && song.artist_id !== user.artist_id) {
+    throw new AppError("Você não tem acesso a esta música.", 403);
+  }
+  return send({ song });
+}
+
+async function updateSong(request, env, songId) {
+  checkOrigin(request);
+  const user = await requireUser(request, env);
+  const existing = await env.DB.prepare("SELECT id, artist_id FROM songs WHERE id = ?").bind(songId).first();
+  if (!existing) throw new AppError("Música não encontrada.", 404);
+  if (user.role !== "admin" && existing.artist_id !== user.artist_id) {
+    throw new AppError("Você não tem acesso a esta música.", 403);
+  }
+  const body = await readBody(request);
+  const title = String(body.title || "").trim();
+  const lyrics = String(body.lyrics || "");
+  const status = String(body.status || "rascunho");
+  if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
+  if (lyrics.length > 30000) throw new AppError("A letra deve ter no máximo 30.000 caracteres.");
+  if (!["rascunho", "em_producao", "lancada"].includes(status)) throw new AppError("Status inválido.");
+  await env.DB.prepare(`
+    UPDATE songs SET title = ?, lyrics = ?, status = ?,
+      updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+    WHERE id = ?
+  `).bind(title, lyrics, status, songId).run();
+  const song = await env.DB.prepare(`
+    SELECT id, artist_id, title, lyrics, status, created_at, updated_at
+    FROM songs WHERE id = ?
+  `).bind(songId).first();
+  return send({ ok: true, song });
+}
+
 async function loadArtistMemory(artistId, env) {
   const [facts, conversations] = await Promise.all([
     env.DB.prepare(`
@@ -1207,6 +1292,21 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
+
+
+      if (path === "/api/songs") {
+        if (method === "GET") return await listSongs(request, env);
+        if (method === "POST") return await createSong(request, env);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      const songMatch = path.match(/^\\/api\\/songs\\/([^/]+)$/);
+      if (songMatch) {
+        const songId = decodeURIComponent(songMatch[1]);
+        if (method === "GET") return await getSong(request, env, songId);
+        if (method === "PUT") return await updateSong(request, env, songId);
+        throw new AppError("Método não permitido.", 405);
+      }
 
       if (path === "/api/conversations") {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
