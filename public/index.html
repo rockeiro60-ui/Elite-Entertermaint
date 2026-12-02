@@ -283,6 +283,24 @@
           </form>
         </div>
       </div>
+      <div class="panel memory-panel">
+        <h3>Memória artística</h3>
+        <p class="muted">Consulte e mantenha os fatos permanentes de cada artista. As conversas da IA não são apagadas ao editar fatos.</p>
+        <label for="memoryArtist">Artista</label>
+        <select id="memoryArtist"><option value="">Selecione o artista</option></select>
+        <form id="memoryFactForm" class="admin-form memory-form">
+          <label for="memoryCategory">Categoria</label>
+          <input id="memoryCategory" maxlength="80" required placeholder="Ex.: Nome artístico, estilo musical, referências">
+          <label for="memoryValue">Informação</label>
+          <textarea id="memoryValue" maxlength="1000" rows="3" required placeholder="Digite a informação que deve ficar salva para este artista"></textarea>
+          <div class="memory-actions">
+            <button class="primary" id="saveMemoryFact" type="submit">Adicionar fato</button>
+            <button id="cancelMemoryEdit" type="button" hidden>Cancelar edição</button>
+          </div>
+        </form>
+        <p id="memoryStatus" class="muted" role="status" aria-live="polite"></p>
+        <div id="memoryFacts" class="admin-list"><p class="muted">Selecione um artista para visualizar a memória.</p></div>
+      </div>
       <p id="adminStatus" class="muted" role="status" aria-live="polite"></p>
       <div class="panel admin-list-panel"><h3>Artistas cadastrados</h3><div id="adminArtists" class="admin-list"></div></div>
       <div class="panel admin-list-panel"><h3>Contas de acesso</h3><div id="adminUsers" class="admin-list"></div></div>
