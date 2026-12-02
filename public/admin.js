@@ -382,7 +382,7 @@
   const artistDetail = document.getElementById("artistDetail");
   const artistDetailContent = document.getElementById("artistDetailContent");
   let artistRoster = [];
-  const safeWebUrl = value => /^https?:\\/\\//i.test(String(value || "").trim()) ? String(value).trim() : "";
+  const safeWebUrl = value => /^https?:\/\//i.test(String(value || "").trim()) ? String(value).trim() : "";
   function socialLink(label, value) {
     const url = safeWebUrl(value);
     return url ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + label + ' ↗</a>' : "";
