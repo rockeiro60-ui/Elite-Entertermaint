@@ -316,7 +316,15 @@
           </div>
         </form>
         <p id="songStatusMessage" class="muted" role="status" aria-live="polite"></p>
-        <div class="filters song-search"><input id="songSearch" type="search" placeholder="Buscar música pelo título..." aria-label="Buscar música pelo título"></div>
+        <div class="filters song-search">
+          <input id="songSearch" type="search" placeholder="Buscar música pelo título..." aria-label="Buscar música pelo título">
+          <select id="songStatusFilter" aria-label="Filtrar músicas por status">
+            <option value="all">Todos os status</option>
+            <option value="rascunho">Rascunho</option>
+            <option value="em_producao">Em produção</option>
+            <option value="lancada">Lançada</option>
+          </select>
+        </div>
         <div id="songsList"></div>
       </div>
     </section>
