@@ -768,6 +768,21 @@ async function updateSong(request, env, songId) {
   return send({ ok: true, song });
 }
 
+
+async function deleteSong(request, env, songId) {
+  checkOrigin(request);
+  const user = await requireUser(request, env);
+  const existing = await env.DB.prepare(
+    "SELECT id, artist_id FROM songs WHERE id = ?"
+  ).bind(songId).first();
+  if (!existing) throw new AppError("Música não encontrada.", 404);
+  if (user.role !== "admin" && existing.artist_id !== user.artist_id) {
+    throw new AppError("Você não tem acesso a esta música.", 403);
+  }
+  await env.DB.prepare("DELETE FROM songs WHERE id = ?").bind(songId).run();
+  return send({ ok: true, message: "Música excluída da biblioteca." });
+}
+
 async function loadArtistMemory(artistId, env) {
   const [facts, conversations] = await Promise.all([
     env.DB.prepare(`
@@ -1305,6 +1320,7 @@ export default {
         const songId = decodeURIComponent(songMatch[1]);
         if (method === "GET") return await getSong(request, env, songId);
         if (method === "PUT") return await updateSong(request, env, songId);
+        if (method === "DELETE") return await deleteSong(request, env, songId);
         throw new AppError("Método não permitido.", 405);
       }
 
