@@ -27,3 +27,13 @@
 .memory-fact-actions button{align-self:flex-start}
 .memory-fact-actions .memory-delete{color:#ff8a8a;border-color:#6b3030}
 @media(max-width:600px){.memory-fact{flex-direction:column}.memory-fact-actions{width:100%}}
+
+
+.history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0}
+.history-toolbar p{margin:0}
+.artist-history-list{display:grid;gap:14px}
+.artist-history-entry{padding:17px 0;border-bottom:1px solid #302a24}
+.artist-history-entry:last-child{border-bottom:0}
+.artist-history-meta{font-size:11px;color:#9d958c;margin-bottom:12px}
+.artist-history-label{font-size:11px;letter-spacing:.08em;color:#ff7777;font-weight:700;margin:12px 0 6px}
+.artist-history-content{color:#ddd;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:0}
