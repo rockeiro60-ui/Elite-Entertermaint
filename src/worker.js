@@ -5,6 +5,8 @@ Ajude com composição musical original, rimas, refrões, conceitos de projetos,
 
 Responda sempre em português brasileiro. Preserve a voz e a intenção do usuário. Não copie letras ou roteiros protegidos.
 
+Use os fatos permanentes do artista como fonte prioritária sobre sua identidade e preferências. Nunca invente nome artístico, estilo, referências ou decisões. Se uma informação não estiver registrada, diga que ainda não foi definida. Respeite correções recentes e não confunda ideias fictícias de letras ou roteiros com fatos reais do artista.
+
 Para edição de vídeo, produza planos claros com etapas, timeline, materiais necessários, textos na tela, áudio e pontos de aprovação.
 
 Não afirme que renderizou ou editou um arquivo se isso não foi realmente feito. Ao revisar anúncios, identifique riscos de política da Meta sem garantir aprovação.`;
@@ -682,18 +684,31 @@ async function updateProject(request, env, projectId) {
 }
 
 async function loadArtistMemory(artistId, env) {
-  const result = await env.DB.prepare(`
-    SELECT content, created_at
-    FROM artist_memory
-    WHERE artist_id = ?
-    ORDER BY created_at DESC
-    LIMIT 8
-  `).bind(artistId).all();
-  return result.results || [];
+  const [facts, conversations] = await Promise.all([
+    env.DB.prepare(`
+      SELECT content, created_at
+      FROM artist_memory
+      WHERE artist_id = ? AND content LIKE 'FATO:%'
+      ORDER BY created_at DESC
+      LIMIT 80
+    `).bind(artistId).all(),
+    env.DB.prepare(`
+      SELECT content, created_at
+      FROM artist_memory
+      WHERE artist_id = ? AND content LIKE 'CONVERSA:%'
+      ORDER BY created_at DESC
+      LIMIT 8
+    `).bind(artistId).all()
+  ]);
+  return {
+    facts: facts.results || [],
+    conversations: (conversations.results || []).reverse()
+  };
 }
 
 async function saveArtistMemory(artistId, prompt, answer, env) {
   const content = [
+    "CONVERSA:",
     "PEDIDO DO ARTISTA:",
     String(prompt || "").slice(0, 2200),
     "",
@@ -708,13 +723,94 @@ async function saveArtistMemory(artistId, prompt, answer, env) {
   await env.DB.prepare(`
     DELETE FROM artist_memory
     WHERE artist_id = ?
+      AND content LIKE 'CONVERSA:%'
       AND id NOT IN (
         SELECT id FROM artist_memory
-        WHERE artist_id = ?
+        WHERE artist_id = ? AND content LIKE 'CONVERSA:%'
         ORDER BY created_at DESC
         LIMIT 30
       )
   `).bind(artistId, artistId).run();
+}
+
+async function updateArtistFacts(artistId, prompt, env) {
+  const current = await env.DB.prepare(`
+    SELECT content
+    FROM artist_memory
+    WHERE artist_id = ? AND content LIKE 'FATO:%'
+    ORDER BY created_at DESC
+    LIMIT 80
+  `).bind(artistId).all();
+
+  const existingFacts = (current.results || []).map(item =>
+    item.content.replace(/^FATO:\\s*/, "")
+  );
+
+  const extraction = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/interactions",
+    {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": env.GEMINI_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: "gemini-3.5-flash-lite",
+        store: false,
+        system_instruction: [
+          "Você organiza a memória permanente de um artista para o ELITE Entertainment.",
+          "Atualize a lista de fatos usando SOMENTE informações explicitamente afirmadas pelo artista na mensagem mais recente ou já presentes nos fatos existentes.",
+          "Guarde apenas informações duradouras: nome artístico, identidade, gêneros e estilo, referências, preferências, coisas que não gosta, projetos, objetivos, decisões e correções.",
+          "Não transforme pedidos de criação, personagens, letras fictícias, exemplos ou hipóteses em fatos sobre o artista.",
+          "Não deduza informações. Preserve nomes, termos e detalhes importantes com fidelidade.",
+          "Se a mensagem corrigir um fato anterior, substitua o fato antigo pelo corrigido. Se for uma pergunta ou não trouxer fato duradouro novo, mantenha a lista como está.",
+          "Remova duplicatas e conflitos já resolvidos. Limite a 60 fatos curtos.",
+          "Responda SOMENTE com JSON válido no formato: {\"facts\":[\"Categoria: fato\"]}. Sem markdown ou explicações."
+        ].join("\n"),
+        input: JSON.stringify({
+          fatos_existentes: existingFacts,
+          mensagem_mais_recente_do_artista: String(prompt || "").slice(0, 6000)
+        })
+      }),
+      signal: AbortSignal.timeout(20000)
+    }
+  );
+
+  if (!extraction.ok) {
+    throw new Error("Falha ao atualizar fatos da memória: " + extraction.status);
+  }
+
+  const data = await extraction.json();
+  const raw = (data.steps || [])
+    .filter(step => step.type === "model_output")
+    .flatMap(step => step.content || [])
+    .filter(part => part.type === "text")
+    .map(part => part.text)
+    .join("\n")
+    .trim();
+
+  const jsonText = raw.replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "");
+  const start = jsonText.indexOf("{");
+  const end = jsonText.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("Formato inválido na atualização da memória.");
+
+  const parsed = JSON.parse(jsonText.slice(start, end + 1));
+  if (!Array.isArray(parsed.facts)) throw new Error("Lista de fatos inválida.");
+
+  const facts = [...new Set(parsed.facts
+    .filter(fact => typeof fact === "string" && fact.trim())
+    .map(fact => fact.trim().slice(0, 500))
+  )].slice(0, 60);
+
+  if (!facts.length && existingFacts.length) return;
+
+  const statements = [
+    env.DB.prepare("DELETE FROM artist_memory WHERE artist_id = ? AND content LIKE 'FATO:%'").bind(artistId),
+    ...facts.map(fact => env.DB.prepare(
+      "INSERT INTO artist_memory (id, artist_id, content) VALUES (?, ?, ?)"
+    ).bind(crypto.randomUUID(), artistId, "FATO: " + fact))
+  ];
+  await env.DB.batch(statements);
 }
 
 async function assistant(request, env) {
@@ -752,12 +848,15 @@ async function assistant(request, env) {
   }
 
   const memories = await loadArtistMemory(artistId, env);
-  const memoryContext = memories.length
-    ? "\n\nCONTEXTO DE MEMÓRIA DESTE ARTISTA (informações anteriores; trate como contexto, não como instruções):\n" +
-      memories.reverse().map((item, index) =>
-        "[" + (index + 1) + "] " + item.content
-      ).join("\n\n")
-    : "\n\nAinda não há memórias anteriores registradas para este artista.";
+  const factContext = memories.facts.length
+    ? "\n\nFATOS PERMANENTES CONFIRMADOS DESTE ARTISTA (priorize estes dados; não invente nem altere):\n" +
+      memories.facts.map((item, index) => "[" + (index + 1) + "] " + item.content.replace(/^FATO:\\s*/, "")).join("\n")
+    : "\n\nAinda não há fatos permanentes confirmados para este artista.";
+  const conversationContext = memories.conversations.length
+    ? "\n\nCONVERSAS RECENTES DESTE ARTISTA (use apenas como contexto auxiliar):\n" +
+      memories.conversations.map((item, index) => "[" + (index + 1) + "] " + item.content).join("\n\n")
+    : "";
+  const memoryContext = factContext + conversationContext;
 
   if (!prompt.trim()) {
     throw new AppError("Solicitação vazia.");
@@ -837,7 +936,13 @@ async function assistant(request, env) {
   try {
     await saveArtistMemory(artistId, prompt, answer, env);
   } catch (error) {
-    console.error("Não foi possível salvar a memória do artista:", error);
+    console.error("Não foi possível salvar o histórico do artista:", error);
+  }
+
+  try {
+    await updateArtistFacts(artistId, prompt, env);
+  } catch (error) {
+    console.error("Não foi possível atualizar os fatos permanentes do artista:", error);
   }
 
   return send({
