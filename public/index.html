@@ -580,6 +580,28 @@
         </form>
         <p id="artistProfileStatus" class="muted" role="status" aria-live="polite"></p>
       </section>
+      <section class="panel spotify-analytics-panel">
+        <h3>Spotify Analytics</h3>
+        <p class="muted">Registre números consultados no Spotify for Artists para acompanhar a evolução histórica. Os dados são informados manualmente e não representam uma conexão automática com o Spotify.</p>
+        <form id="spotifyMetricsForm" class="admin-form spotify-metrics-form">
+          <div class="artist-social-grid">
+            <div><label for="spotifyMetricDate">Data de referência</label><input id="spotifyMetricDate" name="metric_date" type="date" required></div>
+            <div><label for="spotifyMetricSource">Fonte dos dados</label><input id="spotifyMetricSource" name="source" maxlength="120" value="Spotify for Artists"></div>
+          </div>
+          <div class="artist-social-grid">
+            <div><label for="spotifyMonthlyListeners">Ouvintes mensais</label><input id="spotifyMonthlyListeners" name="monthly_listeners" type="number" min="0" step="1" placeholder="Ex.: 12500"></div>
+            <div><label for="spotifyFollowers">Seguidores</label><input id="spotifyFollowers" name="followers" type="number" min="0" step="1" placeholder="Ex.: 3200"></div>
+            <div><label for="spotifyStreams28d">Reproduções (28 dias)</label><input id="spotifyStreams28d" name="streams_28d" type="number" min="0" step="1"></div>
+            <div><label for="spotifyListeners28d">Ouvintes (28 dias)</label><input id="spotifyListeners28d" name="listeners_28d" type="number" min="0" step="1"></div>
+            <div><label for="spotifySaves28d">Salvamentos (28 dias)</label><input id="spotifySaves28d" name="saves_28d" type="number" min="0" step="1"></div>
+            <div><label for="spotifyPlaylistAdds28d">Adições a playlists (28 dias)</label><input id="spotifyPlaylistAdds28d" name="playlist_adds_28d" type="number" min="0" step="1"></div>
+          </div>
+          <label for="spotifyMetricNotes">Observações</label><textarea id="spotifyMetricNotes" name="notes" rows="2" maxlength="2000" placeholder="Campanha, lançamento ou contexto do período"></textarea>
+          <button class="primary" type="submit">Salvar registro de métricas</button>
+        </form>
+        <p id="spotifyMetricsStatus" class="muted" role="status" aria-live="polite">Selecione um artista na ficha acima para carregar os registros.</p>
+        <div id="spotifyMetricsHistory" class="spotify-metrics-history"></div>
+      </section>
       <div class="panel memory-panel">
         <h3>Memória artística</h3>
         <p class="muted">Consulte e mantenha os fatos permanentes de cada artista. As conversas da IA não são apagadas ao editar fatos.</p>
