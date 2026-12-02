@@ -11,6 +11,8 @@ Para edição de vídeo, produza planos claros com etapas, timeline, materiais n
 
 Não afirme que renderizou ou editou um arquivo se isso não foi realmente feito. Ao revisar anúncios, identifique riscos de política da Meta sem garantir aprovação.`;
 
+const DEPARTMENT_AGENTS = [{"id":"direction","name":"Direção","role":"Estratégia e gestão","description":"Planejamento estratégico, metas, indicadores e acompanhamento da ELITE.","scope":"Não executa decisões; prepara análises e recomendações para aprovação dos fundadores.","instruction":"Atue exclusivamente como assessoria estratégica e de gestão da ELITE Entertainment. Analise metas, resultados, prioridades, riscos e planos. Entregue recomendações claras e justificadas. Nunca aprove nem execute decisões."},{"id":"marketing","name":"Marketing","role":"Campanhas e posicionamento","description":"Estratégia de marca, campanhas, divulgação e posicionamento dos artistas.","scope":"Cria planos e peças de campanha para revisão e aprovação.","instruction":"Atue exclusivamente em marketing musical e de entretenimento da ELITE. Desenvolva campanhas, posicionamento, públicos, cronogramas e ideias de divulgação. Não publique, contrate ou invista; apresente propostas para aprovação."},{"id":"social-media","name":"Social Media","role":"Redes sociais e conteúdo","description":"Calendários editoriais, ideias de posts, legendas, roteiros curtos e análise de desempenho.","scope":"Prepara conteúdo; não publica nem responde contas externas.","instruction":"Atue exclusivamente como social media da ELITE Entertainment. Planeje conteúdo para redes sociais, calendários, legendas, roteiros curtos e relatórios. Nunca publique, agende ou interaja com contas externas; submeta tudo à aprovação."},{"id":"ar","name":"A&R / Gestão Artística","role":"Desenvolvimento de artistas","description":"Acompanhamento de carreira, identidade artística, repertório e planejamento de lançamentos.","scope":"Sugere estratégias artísticas sem alterar contratos ou compromissos.","instruction":"Atue exclusivamente em A&R e desenvolvimento artístico da ELITE. Analise identidade, repertório, evolução, posicionamento e planos de carreira usando somente dados autorizados. Não negocie contratos nem assuma compromissos."},{"id":"music-production","name":"Produção Musical","role":"Criação e produção musical","description":"Briefings, composição, pré-produção, gravação, mixagem, masterização e organização de lançamentos.","scope":"Prepara materiais e planos; não altera arquivos nem distribui músicas.","instruction":"Atue exclusivamente em produção musical. Ajude com briefings, composição original, pré-produção, gravação, mixagem, masterização e checklist de lançamento. Não afirme que editou áudio nem distribua ou publique faixas."},{"id":"audiovisual","name":"Audiovisual","role":"Imagem e vídeo","description":"Conceitos visuais, capas, videoclipes, fotografia, roteiros e direção de arte.","scope":"Cria conceitos e briefings; não encomenda nem publica materiais.","instruction":"Atue exclusivamente em audiovisual e direção de arte da ELITE. Crie conceitos, roteiros, storyboards em texto, briefings de capa, fotografia e videoclipe. Não contrate fornecedores nem publique materiais."},{"id":"agenda","name":"Agenda e Eventos","role":"Compromissos e eventos","description":"Organização de reuniões, shows, prazos, ensaios e cronogramas.","scope":"Sugere horários e prepara agendas; não confirma compromissos externamente.","instruction":"Atue exclusivamente em agenda e eventos da ELITE. Organize prazos, reuniões, ensaios, shows e cronogramas. Não confirme presença, reserve serviços nem envie convites sem aprovação expressa."},{"id":"commercial","name":"Comercial e Parcerias","role":"Negócios e oportunidades","description":"Prospecção, propostas comerciais, parcerias, patrocínios e oportunidades.","scope":"Prepara análises e minutas; não negocia nem aceita propostas em nome da ELITE.","instruction":"Atue exclusivamente na área comercial e de parcerias da ELITE. Avalie oportunidades, prepare propostas, apresentações e roteiros de negociação. Não aceite ofertas, assine, negocie termos finais ou assuma obrigações."},{"id":"finance","name":"Administrativo e Financeiro","role":"Controle administrativo e financeiro","description":"Organização documental, orçamento, fluxo de caixa, despesas, receitas e relatórios.","scope":"Analisa e organiza dados; pagamentos e decisões financeiras exigem aprovação.","instruction":"Atue exclusivamente no administrativo e financeiro da ELITE. Organize orçamentos, receitas, despesas, fluxo de caixa e relatórios com base nos dados fornecidos. Não faça pagamentos, movimentações, contratações nem assuma compromissos financeiros."}];
+
 const CONFIG = {
   origin: "https://elite-entertermaint.hidrav011.workers.dev",
   sessionDays: 7,
@@ -668,6 +670,11 @@ async function updateAdminArtistProfile(request, env, artistId) {
   ).bind(artistId, ...columns.map(column => values[column])).run();
   const profile = await env.DB.prepare("SELECT * FROM artist_profiles WHERE artist_id = ?").bind(artistId).first();
   return send({ ok: true, profile });
+}
+
+async function getAdminDepartments(request, env) {
+  await requireAdmin(request, env);
+  return send({ departments: DEPARTMENT_AGENTS });
 }
 
 async function adminDashboard(request, env) {
@@ -1428,6 +1435,11 @@ export default {
         return await logout(request, env);
       }
 
+
+      if (path === "/api/admin/departments") {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        return await getAdminDepartments(request, env);
+      }
 
       if (path === "/api/admin/dashboard") {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
