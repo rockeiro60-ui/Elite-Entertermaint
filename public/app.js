@@ -80,3 +80,34 @@ cancelProjectButton.onclick=()=>{resetProjectEditor();projectStatus.textContent=
 projectArtist.addEventListener('change',()=>{resetProjectEditor();renderProjects();});
 window.addEventListener('elite:authenticated',event=>{projectUser=event.detail?.user||null;document.getElementById('projectArtistWrap').hidden=projectUser?.role!=='admin';if(projectUser?.role==='admin')loadProjectArtists().then(renderProjects);else renderProjects();});
 
+const musicCreateButton=document.getElementById('musicCreate');
+if(musicCreateButton){
+  musicCreateButton.addEventListener('click',()=>{
+    const goal=document.getElementById('musicGoal').value;
+    const style=document.getElementById('musicStyle').value;
+    const theme=document.getElementById('musicTheme').value.trim();
+    const structure=document.getElementById('musicStructure').value;
+    const notes=document.getElementById('musicNotes').value.trim();
+    const status=document.getElementById('musicLabStatus');
+    if(!theme&&!notes){
+      status.textContent='Conte pelo menos um tema ou uma ideia para começar.';
+      document.getElementById('musicTheme').focus();
+      return;
+    }
+    const request=[
+      'Quero desenvolver uma criação musical no Laboratório Musical da ELITE Entertainment.',
+      'OBJETIVO: '+goal+'.',
+      'DIREÇÃO MUSICAL: '+style+'.',
+      'TEMA OU SENTIMENTO: '+(theme||'Use a ideia descrita abaixo para identificar o tema.'),
+      'ESTRUTURA: '+structure+'.',
+      'IDEIA E DETALHES: '+(notes||'Não foram adicionados detalhes extras.'),
+      'ORIENTAÇÕES: respeite a identidade e as informações permanentes deste artista; não invente fatos pessoais. Entregue uma primeira proposta organizada e explique brevemente as escolhas criativas. Evite clichês e priorize originalidade.'
+    ].join('\\n\\n');
+    document.getElementById('mode').value='Composição musical';
+    document.getElementById('prompt').value=request;
+    status.textContent='Pedido preparado. Abrindo a Assistente IA...';
+    show('assistant');
+    document.getElementById('aiStatus').textContent='Seu briefing do Laboratório Musical está pronto para enviar.';
+    document.getElementById('prompt').focus();
+  });
+}
