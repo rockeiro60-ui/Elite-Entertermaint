@@ -483,8 +483,14 @@
     try {
       const rows = parseSpotifyCsvRows(await file.text());
       if (!rows.length) throw new Error("Não encontrei linhas válidas com data e indicadores.");
-      const result = await request("/api/admin/artists/"+encodeURIComponent(artistId)+"/spotify-import", {method:"POST",body:JSON.stringify({source:file.name,rows})});
-      spotifyMetricsStatus.textContent = result.imported+" linha(s) importada(s) ou atualizada(s).";
+      let imported = 0;
+      for (let offset = 0; offset < rows.length; offset += 100) {
+        const batch = rows.slice(offset, offset + 100);
+        const result = await request("/api/admin/artists/"+encodeURIComponent(artistId)+"/spotify-import", {method:"POST",body:JSON.stringify({source:file.name,rows:batch})});
+        imported += result.imported || 0;
+        spotifyMetricsStatus.textContent = "Importando... "+Math.min(offset+batch.length,rows.length)+" de "+rows.length+" linhas.";
+      }
+      spotifyMetricsStatus.textContent = imported+" linha(s) importada(s) ou atualizada(s).";
       spotifyCsvFile.value = "";
       await loadSpotifyDaily();
     } catch(error) { spotifyMetricsStatus.textContent = error.message; }
