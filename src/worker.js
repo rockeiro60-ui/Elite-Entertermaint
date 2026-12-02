@@ -954,6 +954,20 @@ async function adminDashboard(request, env) {
   return send({ artists: artists.results || [], users: users.results || [] });
 }
 
+
+async function getArtistRoster(request, env) {
+  await requireUser(request, env);
+  await ensureArtistProfilesTable(env);
+  const result = await env.DB.prepare(`
+    SELECT a.id, a.name, p.bio, p.genre, p.photo_url, p.cover_url,
+           p.instagram, p.tiktok, p.spotify, p.youtube, p.other_socials
+    FROM artists a
+    LEFT JOIN artist_profiles p ON p.artist_id = a.id
+    ORDER BY a.name COLLATE NOCASE
+  `).all();
+  return send({ artists: result.results || [] });
+}
+
 async function createArtist(request, env) {
   await requireAdmin(request, env);
   const body = await readBody(request);
@@ -1723,6 +1737,11 @@ export default {
       if (path === "/api/admin/departments") {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
         return await getAdminDepartments(request, env);
+      }
+
+      if (path === "/api/artists") {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        return await getArtistRoster(request, env);
       }
 
       if (path === "/api/admin/dashboard") {
