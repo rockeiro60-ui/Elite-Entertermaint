@@ -864,12 +864,6 @@ async function createManagedUser(request, env) {
 }
 
 
-async function requireUser(request, env) {
-  requireDB(env);
-  const user = await currentUser(request, env);
-  if (!user) throw new AppError("Faça login para continuar.", 401);
-  return user;
-}
 
 async function listProjects(request, env) {
   const user = await requireUser(request, env);
