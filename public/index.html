@@ -419,6 +419,22 @@
           </form>
         </div>
       </div>
+      <section class="panel artist-profile-panel leadership-panel">
+        <h3>Direção da ELITE</h3>
+        <p class="muted">Perfis administrativos privados dos fundadores e da direção. Disponível somente ao administrador.</p>
+        <label for="leadershipPerson">Pessoa</label>
+        <select id="leadershipPerson"><option value="">Selecione uma pessoa cadastrada</option></select>
+        <form id="leadershipProfileForm" class="admin-form artist-profile-form">
+          <label for="leadershipTitle">Cargo na ELITE</label><input id="leadershipTitle" name="title" maxlength="120" placeholder="Ex.: Fundador e CEO">
+          <label for="leadershipBio">Apresentação</label><textarea id="leadershipBio" name="bio" rows="3" maxlength="3000"></textarea>
+          <label for="leadershipResponsibilities">Responsabilidades</label><textarea id="leadershipResponsibilities" name="responsibilities" rows="4" maxlength="3000"></textarea>
+          <label for="leadershipContact">Contato profissional</label><input id="leadershipContact" name="contact" maxlength="500">
+          <label for="leadershipPhoto">Foto de perfil (URL, opcional)</label><input id="leadershipPhoto" name="photo_url" type="url" maxlength="2048">
+          <label for="leadershipNotes">Observações internas</label><textarea id="leadershipNotes" name="internal_notes" rows="4" maxlength="5000"></textarea>
+          <button class="primary" type="submit">Salvar perfil administrativo</button>
+        </form>
+        <p id="leadershipStatus" class="muted" role="status" aria-live="polite"></p>
+      </section>
       <section class="panel artist-profile-panel">
         <h3>Ficha completa do artista</h3>
         <p class="muted">Perfil artístico e informações internas confidenciais. Esta ficha é acessível somente ao administrador.</p>
