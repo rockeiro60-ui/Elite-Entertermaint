@@ -435,7 +435,7 @@
         result[field] = indexes[field] >= 0 ? parseNumber(values[indexes[field]]) : null;
       }
       return result;
-    }).filter(item => item.date && ["listeners","streams","followers","saves","playlist_adds"].some(field => item[field] !== null)).slice(0,500);
+    }).filter(item => item.date && ["listeners","streams","followers","saves","playlist_adds"].some(field => item[field] !== null)).slice(-730);
   }
   function renderSpotifyDaily(records) {
     if (!records.length) {
