@@ -462,6 +462,8 @@
     const artistId = profileSelect.value;
     spotifyMetricsHistory.innerHTML = "";
     spotifyAiAnalysis.innerHTML = "";
+    spotifyImportButton.disabled = !artistId;
+    spotifyAnalyzeButton.disabled = !artistId;
     if (!artistId) { spotifyMetricsStatus.textContent = "Selecione um artista na ficha acima."; return; }
     spotifyMetricsStatus.textContent = "Carregando dados importados...";
     try {
