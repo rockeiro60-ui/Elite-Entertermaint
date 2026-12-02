@@ -2115,6 +2115,20 @@ export default {
         return await getArtistRoster(request, env);
       }
 
+      const publicArtistSpotifyMatch = path.match(/^\/api\/artists\/([^/]+)\/spotify-daily$/);
+      if (publicArtistSpotifyMatch) {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        await requireUser(request, env);
+        await ensureSpotifyDailyMetricsTable(env);
+        const artistId = decodeURIComponent(publicArtistSpotifyMatch[1]);
+        const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+        if (!artist) throw new AppError("Artista não encontrado.", 404);
+        const result = await env.DB.prepare(
+          "SELECT metric_date, listeners, monthly_listeners, monthly_active_listeners, super_listeners, streams, followers, saves, playlist_adds FROM spotify_daily_metrics WHERE artist_id = ? ORDER BY metric_date DESC LIMIT 30"
+        ).bind(artistId).all();
+        return send({ metrics: result.results || [] });
+      }
+
       if (path === "/api/admin/dashboard") {
         if (method !== "GET") throw new AppError("Método não permitido.", 405);
         return await adminDashboard(request, env);
