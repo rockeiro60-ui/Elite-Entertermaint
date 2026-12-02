@@ -14,6 +14,7 @@
     if (document.body.dataset.role !== "admin") return;
     try {
       const data = await request("/api/admin/dashboard");
+      leadershipSelect.innerHTML = '<option value="">Selecione uma pessoa cadastrada</option>' + data.users.map(u => '<option value="' + escapeHtml(u.id) + '">' + escapeHtml(u.name) + ' · ' + escapeHtml(u.role === "admin" ? "Administrador" : u.role === "team" ? "Equipe" : "Artista") + '</option>').join("");
       const select = document.getElementById("managedArtist");
       const selected = select.value;
       select.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.name)+'</option>').join("");
@@ -119,6 +120,39 @@
       memoryStatus.textContent = "Memória atualizada com sucesso.";
       await loadMemoryFacts();
     } catch (error) { memoryStatus.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
+  const leadershipSelect = document.getElementById("leadershipPerson");
+  const leadershipForm = document.getElementById("leadershipProfileForm");
+  const leadershipStatus = document.getElementById("leadershipStatus");
+  const leadershipFields = ["title","bio","responsibilities","contact","photo_url","internal_notes"];
+  async function loadLeadershipProfile() {
+    const userId = leadershipSelect.value;
+    leadershipForm.reset();
+    leadershipForm.querySelectorAll("input,textarea,button").forEach(field => field.disabled = !userId);
+    if (!userId) { leadershipStatus.textContent = "Selecione uma pessoa para abrir o perfil."; return; }
+    leadershipStatus.textContent = "Carregando perfil administrativo...";
+    try {
+      const data = await request("/api/admin/leadership/" + encodeURIComponent(userId) + "/profile");
+      if (data.profile) leadershipFields.forEach(field => { const control = leadershipForm.elements.namedItem(field); if (control) control.value = data.profile[field] || ""; });
+      leadershipStatus.textContent = "Perfil de " + data.person.name + " carregado.";
+    } catch (error) { leadershipStatus.textContent = error.message; }
+  }
+  leadershipSelect.addEventListener("change", loadLeadershipProfile);
+  leadershipForm.querySelectorAll("input,textarea,button").forEach(field => field.disabled = true);
+  leadershipForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const userId = leadershipSelect.value;
+    if (!userId) return;
+    const button = leadershipForm.querySelector('button[type="submit"]');
+    button.disabled = true; leadershipStatus.textContent = "Salvando perfil...";
+    try {
+      const payload = {};
+      leadershipFields.forEach(field => { payload[field] = leadershipForm.elements.namedItem(field).value; });
+      await request("/api/admin/leadership/" + encodeURIComponent(userId) + "/profile", { method:"PUT", body:JSON.stringify(payload) });
+      leadershipStatus.textContent = "Perfil administrativo salvo com sucesso.";
+    } catch (error) { leadershipStatus.textContent = error.message; }
     finally { button.disabled = false; }
   });
 
