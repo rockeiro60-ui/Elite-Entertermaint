@@ -1,3 +1,4 @@
+// ELITE Entertainment — marcador de publicação para sincronizar a versão atual com a Cloudflare.
 const commands = [
 ['Primeiro vídeo, do jeito padrão','Primeiros passos','Edita o vídeo da pasta [PASTA DOS VÍDEOS]. É sobre [PRODUTO] e o clique vai pra [DESTINO DO CLIQUE]. Pode fazer tudo e me mostrar pronto.'],
 ['Testar se a instalação deu certo','Primeiros passos','Edita o vídeo de teste que está na pasta EDIT-IA-PRO/teste.'],
