@@ -7,8 +7,46 @@
   <meta name="theme-color" content="#090909">
   <title>ELITE Entertainment</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/auth.css">
+  <script>document.documentElement.classList.add("auth-required");</script>
 </head>
 <body>
+
+  <section id="authScreen" class="auth-screen" aria-label="Acesso à ELITE Entertainment">
+    <div class="auth-card">
+      <div class="auth-brand">ELITE Entertainment</div>
+      <div id="loginPanel">
+        <h1>Bem-vindo de volta.</h1>
+        <p class="auth-subtitle">Entre na sua área de trabalho criativa.</p>
+        <form id="loginForm">
+          <label for="loginEmail">E-mail</label>
+          <input id="loginEmail" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="seu@email.com">
+          <label for="loginPassword">Senha</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Sua senha">
+          <button class="auth-submit" type="submit">Entrar na plataforma →</button>
+        </form>
+        <button class="auth-link" id="showSetup" type="button">Configurar primeiro administrador</button>
+      </div>
+      <div id="setupPanel" hidden>
+        <h1>Configuração inicial</h1>
+        <p class="auth-subtitle">Crie a conta principal de administração da ELITE.</p>
+        <form id="setupForm">
+          <label for="setupName">Nome</label>
+          <input id="setupName" name="name" required maxlength="100" autocomplete="name" placeholder="Nome do administrador">
+          <label for="setupEmail">E-mail</label>
+          <input id="setupEmail" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="seu@email.com">
+          <label for="setupPassword">Senha (mínimo 12 caracteres)</label>
+          <input id="setupPassword" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Crie uma senha forte">
+          <label for="setupKey">Chave de configuração</label>
+          <input id="setupKey" name="setupKey" type="password" required autocomplete="off" placeholder="Chave cadastrada na Cloudflare">
+          <button class="auth-submit" type="submit">Criar administrador →</button>
+        </form>
+        <button class="auth-link" id="backToLogin" type="button">Voltar para o login</button>
+      </div>
+      <p id="authStatus" class="auth-status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+
   <aside class="sidebar">
     <div class="brand">
       <img src="/assets/rune-entertainment-original.jpeg" alt="Logo ELITE Entertainment">
@@ -38,7 +76,7 @@
         <div class="eyebrow">ELITE ENTERTAINMENT</div>
         <h1 id="pageTitle">Painel inicial</h1>
       </div>
-      <div class="status"><i></i> Ambiente privado · configuração pendente</div>
+      <div class="status"><i></i> Ambiente ELITE <div id="authUserActions"><span id="signedInUser"></span><button id="logoutButton" type="button" hidden>Sair</button></div></div>
     </header>
 
     <section id="view-home" class="view active">
@@ -204,5 +242,6 @@
   </main>
 
   <script src="/app.js"></script>
+  <script src="/auth.js"></script>
 </body>
 </html>
