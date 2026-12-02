@@ -684,6 +684,35 @@ async function updateProject(request, env, projectId) {
 }
 
 
+async function listFavorites(request, env) {
+  const user = await requireUser(request, env);
+  const result = await env.DB.prepare(
+    "SELECT command_key FROM user_favorites WHERE user_id = ? ORDER BY created_at DESC"
+  ).bind(user.id).all();
+  return send({ favorites: (result.results || []).map(row => row.command_key) });
+}
+
+async function addFavorite(request, env) {
+  checkOrigin(request);
+  const user = await requireUser(request, env);
+  const body = await readBody(request);
+  const commandKey = String(body.command_key || "").trim();
+  if (!commandKey || commandKey.length > 300) throw new AppError("Comando favorito inválido.");
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO user_favorites (user_id, command_key) VALUES (?, ?)"
+  ).bind(user.id, commandKey).run();
+  return send({ ok: true });
+}
+
+async function removeFavorite(request, env, commandKey) {
+  checkOrigin(request);
+  const user = await requireUser(request, env);
+  await env.DB.prepare(
+    "DELETE FROM user_favorites WHERE user_id = ? AND command_key = ?"
+  ).bind(user.id, commandKey).run();
+  return send({ ok: true });
+}
+
 async function resolveSongArtist(request, env, requestedArtistId = "") {
   const user = await requireUser(request, env);
   const artistId = user.role === "admin"
@@ -1312,6 +1341,18 @@ export default {
       }
 
 
+
+      if (path === "/api/favorites") {
+        if (method === "GET") return await listFavorites(request, env);
+        if (method === "POST") return await addFavorite(request, env);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      const favoriteMatch = path.match(/^\/api\/favorites\/(.+)$/);
+      if (favoriteMatch) {
+        if (method !== "DELETE") throw new AppError("Método não permitido.", 405);
+        return await removeFavorite(request, env, decodeURIComponent(favoriteMatch[1]));
+      }
 
       if (path === "/api/songs") {
         if (method === "GET") return await listSongs(request, env);
