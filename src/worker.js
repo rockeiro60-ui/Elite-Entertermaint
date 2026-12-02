@@ -871,7 +871,7 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
-      const projectMatch = path.match(/^\\/api\\/projects\\/([^/]+)$/);
+      const projectMatch = path.match(/^\/api\/projects\/([^/]+)$/);
       if (projectMatch) {
         const projectId = decodeURIComponent(projectMatch[1]);
         if (method === "GET") return await getProject(request, env, projectId);
