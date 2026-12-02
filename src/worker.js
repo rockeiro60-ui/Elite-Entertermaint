@@ -600,6 +600,50 @@ async function createManagedUser(request, env) {
   return send({ ok: true, user: { id, name, email, role, artist_id: artistId } }, 201);
 }
 
+
+async function requireUser(request, env) {
+  requireDB(env);
+  const user = await currentUser(request, env);
+  if (!user) throw new AppError("Faça login para continuar.", 401);
+  return user;
+}
+
+async function listProjects(request, env) {
+  const user = await requireUser(request, env);
+  const url = new URL(request.url);
+  let artistId = user.artist_id;
+  if (user.role === "admin") artistId = String(url.searchParams.get("artist_id") || "");
+  if (!artistId) throw new AppError("Selecione um artista para visualizar os projetos.");
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const projects = await env.DB.prepare(
+    "SELECT id, artist_id, title, description, created_at FROM projects WHERE artist_id = ? ORDER BY created_at DESC"
+  ).bind(artistId).all();
+  return send({ projects: projects.results || [] });
+}
+
+async function createProject(request, env) {
+  const user = await requireUser(request, env);
+  const body = await readBody(request);
+  const title = String(body.title || "").trim();
+  const description = String(body.description || "").trim();
+  let artistId = user.artist_id;
+  if (user.role === "admin") artistId = String(body.artist_id || "");
+  if (!artistId) throw new AppError("Selecione um artista para salvar o projeto.");
+  if (!title || title.length > 160) throw new AppError("Informe um título de até 160 caracteres.");
+  if (description.length > 12000) throw new AppError("As anotações devem ter no máximo 12.000 caracteres.");
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const id = crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO projects (id, artist_id, title, description) VALUES (?, ?, ?, ?)"
+  ).bind(id, artistId, title, description).run();
+  const project = await env.DB.prepare(
+    "SELECT id, artist_id, title, description, created_at FROM projects WHERE id = ?"
+  ).bind(id).first();
+  return send({ ok: true, project }, 201);
+}
+
 async function assistant(request, env) {
   checkOrigin(request);
   requireDB(env);
@@ -778,6 +822,16 @@ export default {
         if (method !== "POST") throw new AppError("Método não permitido.", 405);
         checkOrigin(request);
         return await createManagedUser(request, env);
+      }
+
+
+      if (path === "/api/projects") {
+        if (method === "GET") return await listProjects(request, env);
+        if (method === "POST") {
+          checkOrigin(request);
+          return await createProject(request, env);
+        }
+        throw new AppError("Método não permitido.", 405);
       }
 
       if (path === "/api/assistant") {
