@@ -493,10 +493,11 @@
       spotifyMetricsStatus.textContent = imported+" linha(s) importada(s) ou atualizada(s).";
       spotifyCsvFile.value = "";
       await loadSpotifyDaily();
+      await runSpotifyAiAnalysis();
     } catch(error) { spotifyMetricsStatus.textContent = error.message; }
     finally { spotifyImportButton.disabled = false; }
   });
-  spotifyAnalyzeButton.addEventListener("click", async () => {
+  async function runSpotifyAiAnalysis() {
     const artistId = profileSelect.value;
     if (!artistId) { spotifyMetricsStatus.textContent = "Selecione um artista na ficha acima."; return; }
     spotifyAnalyzeButton.disabled = true;
@@ -506,7 +507,8 @@
       spotifyAiAnalysis.textContent = "Comparação: "+result.previous_date.split("-").reverse().join("/")+" → "+result.latest_date.split("-").reverse().join("/")+"\\n\\n"+result.analysis;
     } catch(error) { spotifyAiAnalysis.textContent = error.message; }
     finally { spotifyAnalyzeButton.disabled = false; }
-  });
+  }
+  spotifyAnalyzeButton.addEventListener("click", runSpotifyAiAnalysis);
   spotifyImportButton.disabled = true;
   spotifyAnalyzeButton.disabled = true;
   const artistsNav = document.querySelector('[data-view="artists"]');
