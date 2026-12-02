@@ -18,6 +18,9 @@
       const selected = select.value;
       select.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.name)+'</option>').join("");
       if (data.artists.some(a => a.id === selected)) select.value = selected;
+      const memorySelected = memoryArtist.value;
+      memoryArtist.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</option>').join("");
+      if (data.artists.some(a => a.id === memorySelected)) memoryArtist.value = memorySelected;
       document.getElementById("adminArtists").innerHTML = data.artists.length
         ? data.artists.map(a => '<div class="admin-row"><b>'+escapeHtml(a.name)+'</b><small>'+escapeHtml(a.created_at || "")+'</small></div>').join("")
         : '<p class="muted">Nenhum artista cadastrado ainda.</p>';
@@ -25,6 +28,96 @@
       status.textContent = "Dados atualizados.";
     } catch (error) { status.textContent = error.message; }
   }
+
+  const memoryArtist = document.getElementById("memoryArtist");
+  const memoryForm = document.getElementById("memoryFactForm");
+  const memoryCategory = document.getElementById("memoryCategory");
+  const memoryValue = document.getElementById("memoryValue");
+  const memoryFacts = document.getElementById("memoryFacts");
+  const memoryStatus = document.getElementById("memoryStatus");
+  const cancelMemoryEdit = document.getElementById("cancelMemoryEdit");
+  let editingMemoryFactId = null;
+  let memoryArtistName = "";
+  function resetMemoryForm() {
+    editingMemoryFactId = null;
+    memoryForm.reset();
+    memoryForm.querySelector("button[type=submit]").textContent = "Adicionar fato";
+    cancelMemoryEdit.hidden = true;
+  }
+  function parseMemoryFact(content) {
+    const cleaned = String(content || "").replace(/^FATO:\\s*/, "");
+    const split = cleaned.indexOf(":");
+    return split < 0 ? { category: "Geral", value: cleaned } :
+      { category: cleaned.slice(0, split).trim(), value: cleaned.slice(split + 1).trim() };
+  }
+  async function loadMemoryFacts() {
+    const artistId = memoryArtist.value;
+    resetMemoryForm();
+    if (!artistId) {
+      memoryFacts.innerHTML = '<p class="muted">Selecione um artista para visualizar a memória.</p>';
+      memoryStatus.textContent = "";
+      return;
+    }
+    memoryStatus.textContent = "Carregando memória...";
+    try {
+      const data = await request("/api/memory?artist_id=" + encodeURIComponent(artistId));
+      memoryArtistName = data.artist.name;
+      memoryFacts.innerHTML = data.facts.length ? data.facts.map(fact => {
+        const parsed = parseMemoryFact(fact.content);
+        return '<div class="memory-fact" data-fact-id="' + escapeHtml(fact.id) + '">' +
+          '<div class="memory-fact-copy"><b>' + escapeHtml(parsed.category) + '</b><p>' + escapeHtml(parsed.value) + '</p></div>' +
+          '<div class="memory-fact-actions"><button type="button" data-memory-edit="' + escapeHtml(fact.id) + '">Editar</button>' +
+          '<button type="button" class="memory-delete" data-memory-delete="' + escapeHtml(fact.id) + '">Excluir</button></div></div>';
+      }).join("") : '<p class="muted">Este artista ainda não tem fatos permanentes salvos.</p>';
+      memoryStatus.textContent = data.facts.length + " fato(s) salvo(s) para " + memoryArtistName + ".";
+      memoryFacts.querySelectorAll("[data-memory-edit]").forEach(button => button.addEventListener("click", () => {
+        const fact = data.facts.find(item => item.id === button.dataset.memoryEdit);
+        if (!fact) return;
+        const parsed = parseMemoryFact(fact.content);
+        editingMemoryFactId = fact.id;
+        memoryCategory.value = parsed.category;
+        memoryValue.value = parsed.value;
+        memoryForm.querySelector("button[type=submit]").textContent = "Salvar alterações";
+        cancelMemoryEdit.hidden = false;
+        memoryCategory.focus();
+        memoryStatus.textContent = "Editando fato da memória.";
+      }));
+      memoryFacts.querySelectorAll("[data-memory-delete]").forEach(button => button.addEventListener("click", async () => {
+        if (!confirm("Excluir este fato da memória de " + memoryArtistName + "? As conversas serão preservadas.")) return;
+        button.disabled = true;
+        try {
+          await request("/api/memory/" + encodeURIComponent(button.dataset.memoryDelete), {
+            method: "DELETE", body: JSON.stringify({ artist_id: artistId })
+          });
+          memoryStatus.textContent = "Fato excluído. As conversas foram preservadas.";
+          await loadMemoryFacts();
+        } catch (error) { memoryStatus.textContent = error.message; button.disabled = false; }
+      }));
+    } catch (error) {
+      memoryFacts.innerHTML = '<p class="muted">Não foi possível carregar os fatos.</p>';
+      memoryStatus.textContent = error.message;
+    }
+  }
+  memoryArtist.addEventListener("change", loadMemoryFacts);
+  cancelMemoryEdit.addEventListener("click", () => { resetMemoryForm(); memoryStatus.textContent = "Edição cancelada."; });
+  memoryForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const artistId = memoryArtist.value;
+    if (!artistId) { memoryStatus.textContent = "Selecione um artista."; return; }
+    const button = memoryForm.querySelector("button[type=submit]");
+    button.disabled = true;
+    memoryStatus.textContent = editingMemoryFactId ? "Salvando alterações..." : "Adicionando fato...";
+    try {
+      const body = JSON.stringify({ artist_id: artistId, category: memoryCategory.value.trim(), value: memoryValue.value.trim() });
+      const url = editingMemoryFactId ? "/api/memory/" + encodeURIComponent(editingMemoryFactId) : "/api/memory";
+      await request(url, { method: editingMemoryFactId ? "PUT" : "POST", body });
+      resetMemoryForm();
+      memoryStatus.textContent = "Memória atualizada com sucesso.";
+      await loadMemoryFacts();
+    } catch (error) { memoryStatus.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
   nav.addEventListener("click", load);
   window.addEventListener("elite:authenticated", load);
   document.getElementById("artistForm").addEventListener("submit", async event => {
