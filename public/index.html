@@ -57,6 +57,7 @@
     <nav id="nav">
       <button class="nav active" data-view="home">⌂ <span>Início</span></button>
       <button class="nav" data-view="assistant">✦ <span>Assistente IA</span></button>
+      <button class="nav admin-only" data-view="departments" hidden>✦ <span>Departamentos IA</span></button>
       <button class="nav" data-view="music">♫ <span>Laboratório musical</span></button>
       <button class="nav" data-view="video">▣ <span>Editor de vídeos</span></button>
       <button class="nav" data-view="library">▤ <span>Biblioteca de comandos</span></button>
@@ -389,6 +390,18 @@
       </div>
     </section>
 
+    <section id="view-departments" class="view">
+      <div class="section-head">
+        <div><div class="eyebrow orange">INTELIGÊNCIA POR ÁREA</div><h2>Departamentos IA</h2><p class="muted">Nove áreas especializadas da ELITE Entertainment. Cada departamento terá seu próprio espaço de trabalho e apresentará propostas para aprovação da direção.</p></div>
+      </div>
+      <section class="panel department-agents-panel">
+        <h3>Departamentos com IA especializada</h3>
+        <p class="muted">Cada IA tem uma função exclusiva e prepara propostas. Nenhuma executa ações externas ou decisões sem aprovação da direção.</p>
+        <div id="departmentAgentGrid" class="department-agent-grid"><p class="muted">Carregando departamentos...</p></div>
+        <p id="departmentAgentStatus" class="muted" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+
     <section id="view-admin" class="view">
       <div class="section-head">
         <div><div class="eyebrow orange">CONTROLE DA PLATAFORMA</div><h2>Painel administrativo</h2><p class="muted">Gerencie artistas e contas com acesso individual.</p></div>
@@ -419,12 +432,6 @@
           </form>
         </div>
       </div>
-      <section class="panel department-agents-panel">
-        <h3>Departamentos com IA especializada</h3>
-        <p class="muted">Cada IA tem uma função exclusiva e prepara propostas. Nenhuma executa ações externas ou decisões sem aprovação da direção.</p>
-        <div id="departmentAgentGrid" class="department-agent-grid"><p class="muted">Carregando departamentos...</p></div>
-        <p id="departmentAgentStatus" class="muted" role="status" aria-live="polite"></p>
-      </section>
       <section class="panel artist-profile-panel leadership-panel">
         <h3>Direção da ELITE</h3>
         <p class="muted">Perfis administrativos privados dos fundadores e da direção. Disponível somente ao administrador.</p>
