@@ -454,7 +454,7 @@
       artistDetailContent.insertAdjacentHTML("beforeend",
         '<section class="career-workspace"><div class="eyebrow orange">DESENVOLVIMENTO ARTÍSTICO</div><h3>Planejamento de carreira</h3><p class="muted">Metas, tarefas, lançamentos e compromissos organizados por artista.</p>' +
         '<form class="career-form" id="careerItemForm"><div class="career-form-grid"><div><label for="careerItemType">Categoria</label><select id="careerItemType" name="item_type"><option value="meta">Meta</option><option value="tarefa">Tarefa</option><option value="lancamento">Lançamento</option><option value="reuniao">Reunião</option><option value="prazo">Prazo</option></select></div><div><label for="careerItemDate">Data prevista</label><input id="careerItemDate" name="due_date" type="date"></div></div><label for="careerItemTitle">Título</label><input id="careerItemTitle" name="title" maxlength="160" required placeholder="Ex.: Lançar novo single"><label for="careerItemDescription">Detalhes e observações</label><textarea id="careerItemDescription" name="description" rows="3" maxlength="5000" placeholder="Descreva o objetivo, próximos passos ou informações importantes"></textarea><button class="primary" type="submit">Adicionar ao planejamento</button></form>' +
-        '<p id="careerStatus" class="muted" role="status" aria-live="polite">Carregando planejamento...</p><div id="careerItemList" class="career-item-list"></div></section>'
+        '<div id="careerDashboard" class="career-dashboard" aria-live="polite"></div><p id="careerStatus" class="muted" role="status" aria-live="polite">Carregando planejamento...</p><div id="careerItemList" class="career-item-list"></div></section>'
       );
       const careerForm = document.getElementById("careerItemForm");
       const careerStatus = document.getElementById("careerStatus");
@@ -465,7 +465,37 @@
         if (!response.ok) throw new Error(data.error || "Não foi possível acessar o planejamento.");
         return data;
       };
+      const careerDashboard = document.getElementById("careerDashboard");
       const renderCareerItems = items => {
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        const dateValue = value => {
+          if (!value) return null;
+          const parts = value.split("-").map(Number);
+          return new Date(parts[0], parts[1]-1, parts[2]);
+        };
+        const active = items.filter(item => !["concluido","cancelado"].includes(item.status));
+        const overdue = active.filter(item => {
+          const date = dateValue(item.due_date);
+          return date && date < today;
+        });
+        const upcoming = active.filter(item => {
+          const date = dateValue(item.due_date);
+          if (!date) return false;
+          const days = Math.round((date-today)/86400000);
+          return days >= 0 && days <= 7;
+        }).sort((a,b) => a.due_date.localeCompare(b.due_date));
+        const stats = [
+          ["Total",items.length],
+          ["Planejados",items.filter(item=>item.status==="planejado").length],
+          ["Em andamento",items.filter(item=>item.status==="em_andamento").length],
+          ["Concluídos",items.filter(item=>item.status==="concluido").length],
+          ["Atrasados",overdue.length],
+          ["Próximos 7 dias",upcoming.length]
+        ];
+        careerDashboard.innerHTML = '<div class="career-stats">' + stats.map(stat=>'<div class="career-stat"><small>'+stat[0]+'</small><strong>'+stat[1]+'</strong></div>').join("") + '</div>' +
+          '<div class="career-dashboard-lists"><section><h4>Próximos prazos</h4>' + (upcoming.length ? '<ul>'+upcoming.slice(0,5).map(item=>'<li><span>'+escapeHtml(item.title)+'</span><small>'+escapeHtml(item.due_date.split("-").reverse().join("/"))+'</small></li>').join("")+'</ul>' : '<p class="muted">Nenhum prazo nos próximos 7 dias.</p>') + '</section>' +
+          '<section><h4>Itens atrasados</h4>' + (overdue.length ? '<ul>'+overdue.slice(0,5).map(item=>'<li><span>'+escapeHtml(item.title)+'</span><small>'+escapeHtml(item.due_date.split("-").reverse().join("/"))+'</small></li>').join("")+'</ul>' : '<p class="muted">Nenhum item atrasado.</p>') + '</section></div>';
         careerItemList.innerHTML = items.length ? items.map(item =>
           '<article class="career-item" data-career-id="' + escapeHtml(item.id) + '"><div class="career-item-main"><span class="career-item-type">' + escapeHtml(({meta:"META",tarefa:"TAREFA",lancamento:"LANÇAMENTO",reuniao:"REUNIÃO",prazo:"PRAZO"})[item.item_type] || "PLANEJAMENTO") + '</span><h4>' + escapeHtml(item.title) + '</h4>' +
           (item.description ? '<p>' + escapeHtml(item.description) + '</p>' : '') + '<small>' + (item.due_date ? 'Data prevista: ' + escapeHtml(item.due_date.split("-").reverse().join("/")) : 'Sem data definida') + '</small></div><div class="career-item-actions"><select aria-label="Status do item" data-career-status><option value="planejado" ' + (item.status==="planejado"?"selected":"") + '>Planejado</option><option value="em_andamento" ' + (item.status==="em_andamento"?"selected":"") + '>Em andamento</option><option value="concluido" ' + (item.status==="concluido"?"selected":"") + '>Concluído</option><option value="cancelado" ' + (item.status==="cancelado"?"selected":"") + '>Cancelado</option></select><button type="button" data-career-edit>Editar</button><button type="button" data-career-delete>Excluir</button></div><form class="career-edit-form" data-career-edit-form hidden><label>Categoria<select name="item_type"><option value="meta" '+(item.item_type==="meta"?"selected":"")+'>Meta</option><option value="tarefa" '+(item.item_type==="tarefa"?"selected":"")+'>Tarefa</option><option value="lancamento" '+(item.item_type==="lancamento"?"selected":"")+'>Lançamento</option><option value="reuniao" '+(item.item_type==="reuniao"?"selected":"")+'>Reunião</option><option value="prazo" '+(item.item_type==="prazo"?"selected":"")+'>Prazo</option></select></label><label>Título<input name="title" maxlength="160" required value="'+escapeHtml(item.title)+'"></label><label>Data prevista<input name="due_date" type="date" value="'+escapeHtml(item.due_date||"")+'"></label><label>Detalhes<textarea name="description" maxlength="5000" rows="3">'+escapeHtml(item.description||"")+'</textarea></label><div class="career-item-actions"><button class="primary" type="submit">Salvar alterações</button><button type="button" data-career-cancel>Cancelar</button></div></form></article>'
