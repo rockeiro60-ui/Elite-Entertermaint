@@ -45,7 +45,7 @@ const commands = [
 ['Escolher o estilo pelo nome','Personalização','Aprovado o corte. Pro estilo quero: legenda [LEGENDA], gancho [GANCHO] com o texto "[TEXTO DO GANCHO]" e cor de destaque [COR].'],
 ['Conferir antes de postar','Revisão','Antes de eu postar, confere o vídeo final da pasta [PASTA DOS VÍDEOS]: tem alguma frase, texto ou imagem que a Meta pode reprovar? Me diz o que trocar.']
 ];
-const titles={home:'Painel inicial',assistant:'Assistente IA',music:'Laboratório musical',video:'Editor de vídeos',library:'Biblioteca de comandos',styles:'Estilos visuais',projects:'Projetos e histórico',songs:'Biblioteca de músicas',favorites:'Favoritos',artists:'Artistas',departments:'Departamentos IA',admin:'Administração','artist-memory':'Minha memória artística','artist-history':'Histórico da IA'};
+const titles={home:'Painel inicial',assistant:'Assistente IA',music:'Laboratório musical',video:'Editor de vídeos',library:'Biblioteca de comandos',styles:'Estilos visuais',projects:'Projetos e histórico',songs:'Biblioteca de músicas',favorites:'Favoritos',account:'Minha conta',artists:'Artistas',departments:'Departamentos IA',admin:'Administração','artist-memory':'Minha memória artística','artist-history':'Histórico da IA'};
 const oldFavorites=JSON.parse(localStorage.getItem('elite-favs')||'[]');
 const commandKey=c=>c[1]+'::'+c[0];
 let favorites=oldFavorites.map(value=>typeof value==='number'&&commands[value]?commandKey(commands[value]):value).filter(value=>typeof value==='string');
