@@ -11,3 +11,19 @@
 .admin-row small{display:block;color:#9d958c;font-size:11px;margin-top:4px}
 .admin-role{font-size:11px;color:#ff7777;border:1px solid #6b3030;border-radius:20px;padding:4px 9px;white-space:nowrap}
 @media(max-width:760px){.admin-grid{grid-template-columns:1fr}.admin-row{align-items:flex-start;flex-wrap:wrap}}
+
+.memory-panel{margin-top:18px}
+.memory-panel>label{display:block;margin:16px 0 7px;font-size:12px;color:#c8c0b7}
+.memory-panel>select,.memory-form input,.memory-form textarea{width:100%;padding:11px 12px;border:1px solid #39332d;border-radius:7px;background:#090909;color:#f4f1ec;font:inherit}
+.memory-form{margin-top:18px}
+.memory-form label{font-size:12px;color:#c8c0b7}
+.memory-form textarea{resize:vertical}
+.memory-actions,.memory-fact-actions{display:flex;gap:8px;flex-wrap:wrap}
+.memory-fact{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid #302a24}
+.memory-fact:last-child{border-bottom:0}
+.memory-fact-copy{min-width:0}
+.memory-fact-copy b{color:#fff}
+.memory-fact-copy p{margin:6px 0 0;color:#c8c0b7;white-space:pre-wrap;overflow-wrap:anywhere}
+.memory-fact-actions button{align-self:flex-start}
+.memory-fact-actions .memory-delete{color:#ff8a8a;border-color:#6b3030}
+@media(max-width:600px){.memory-fact{flex-direction:column}.memory-fact-actions{width:100%}}
