@@ -64,6 +64,7 @@
       <button class="nav" data-view="projects">▦ <span>Projetos e histórico</span></button>
       <button class="nav" data-view="favorites">☆ <span>Favoritos</span></button>
       <button class="nav artist-only" data-view="artist-memory" hidden>✧ <span>Minha memória</span></button>
+      <button class="nav artist-only" data-view="artist-history" hidden>◷ <span>Histórico da IA</span></button>
       <button class="nav admin-only" data-view="admin" hidden>⚙ <span>Administração</span></button>
     </nav>
 
@@ -274,6 +275,19 @@
       </div>
     </section>
 
+    <section id="view-artist-history" class="view artist-only" hidden>
+      <div class="panel memory-panel">
+        <div class="eyebrow orange">SUAS CONVERSAS</div>
+        <h2>Histórico da IA</h2>
+        <p class="muted">Consulte suas conversas recentes com a assistente. Este histórico é privado e vinculado à sua conta de artista.</p>
+        <div class="history-toolbar">
+          <p id="artistHistoryStatus" class="muted" role="status" aria-live="polite">Carregando histórico...</p>
+          <button id="refreshArtistHistory" type="button">Atualizar histórico</button>
+        </div>
+        <div id="artistHistoryList" class="artist-history-list"><p class="muted">Carregando suas conversas...</p></div>
+      </div>
+    </section>
+
     <section id="view-admin" class="view">
       <div class="section-head">
         <div><div class="eyebrow orange">CONTROLE DA PLATAFORMA</div><h2>Painel administrativo</h2><p class="muted">Gerencie artistas e contas com acesso individual.</p></div>
@@ -334,5 +348,6 @@
   <script src="/auth.js"></script>
   <script src="/admin.js"></script>
   <script src="/artist-memory.js"></script>
+  <script src="/artist-history.js"></script>
 </body>
 </html>
