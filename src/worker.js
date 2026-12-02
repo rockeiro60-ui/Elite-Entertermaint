@@ -558,6 +558,81 @@ async function logout(request, env) {
 }
 
 
+async function updateOwnAccount(request, env) {
+  const user = await requireUser(request, env);
+  checkOrigin(request);
+  const body = await readBody(request);
+  const currentPassword = String(body.current_password || "");
+  const newEmail = String(body.email || "").trim().toLowerCase();
+  const newPassword = String(body.new_password || "");
+
+  if (!currentPassword || currentPassword.length > 128) {
+    throw new AppError("Informe sua senha atual para confirmar as alterações.");
+  }
+
+  const record = await env.DB.prepare(`
+    SELECT password_hash FROM users WHERE id = ?
+  `).bind(user.id).first();
+
+  if (!record || !(await verifyPassword(currentPassword, record.password_hash))) {
+    throw new AppError("Senha atual incorreta.", 401);
+  }
+
+  const emailChanged = newEmail !== user.email;
+  const passwordChanged = newPassword.length > 0;
+
+  if (!emailChanged && !passwordChanged) {
+    throw new AppError("Informe um novo e-mail ou uma nova senha.");
+  }
+
+  if (emailChanged && (
+    newEmail.length > 254 ||
+    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(newEmail)
+  )) {
+    throw new AppError("Informe um novo e-mail válido.");
+  }
+
+  if (passwordChanged && (newPassword.length < 12 || newPassword.length > 128)) {
+    throw new AppError("A nova senha deve ter entre 12 e 128 caracteres.");
+  }
+
+  if (emailChanged) {
+    const existing = await env.DB.prepare(
+      "SELECT id FROM users WHERE email = ? AND id <> ?"
+    ).bind(newEmail, user.id).first();
+    if (existing) throw new AppError("Este e-mail já está sendo usado por outra conta.", 409);
+  }
+
+  const newHash = passwordChanged ? await hashPassword(newPassword) : record.password_hash;
+
+  try {
+    await env.DB.prepare(`
+      UPDATE users
+      SET email = ?, password_hash = ?
+      WHERE id = ?
+    `).bind(newEmail, newHash, user.id).run();
+  } catch (error) {
+    console.error("Falha ao atualizar credenciais ELITE:", error);
+    throw new AppError("Não foi possível atualizar os dados. Verifique se o e-mail já está em uso.", 409);
+  }
+
+  // Mantém a sessão atual e encerra as demais sessões da mesma conta.
+  const token = getCookie(request);
+  if (token) {
+    await env.DB.prepare(`
+      DELETE FROM sessions
+      WHERE user_id = ? AND token_hash <> ?
+    `).bind(user.id, await digest(token)).run();
+  }
+
+  return send({
+    ok: true,
+    message: "Dados de acesso atualizados.",
+    user: { id: user.id, name: user.name, email: newEmail, role: user.role, artist_id: user.artist_id }
+  });
+}
+
+
 async function requireUser(request, env) {
   requireDB(env);
   const user = await currentUser(request, env);
@@ -1695,6 +1770,11 @@ export default {
           authenticated: true,
           user
         });
+      }
+
+      if (path === "/api/auth/account") {
+        if (method !== "PUT") throw new AppError("Método não permitido.", 405);
+        return await updateOwnAccount(request, env);
       }
 
       if (path === "/api/auth/logout") {
