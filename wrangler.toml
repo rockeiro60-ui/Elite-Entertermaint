@@ -15,3 +15,7 @@ OPENAI_MODEL = "gpt-5.5"
 # binding = "DB"
 # database_name = "elite-entertainment"
 # database_id = "COLE_O_ID_GERADO_PELA_CLOUDFLARE"
+[[d1_databases]]
+binding = "DB"
+database_name = "elite-entertainment-db"
+database_id = "75d50653-e913-43b1-b907-87c8c1b4ebba"
