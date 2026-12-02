@@ -769,7 +769,7 @@ async function createSpotifyMetrics(request, env, artistId) {
   if (!artist) throw new AppError("Artista não encontrado.", 404);
   const body = await readBody(request);
   const metricDate = String(body.metric_date || "").trim();
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(metricDate)) throw new AppError("Informe a data de referência.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(metricDate)) throw new AppError("Informe a data de referência.");
   const metricFields = ["monthly_listeners","followers","streams_28d","listeners_28d","saves_28d","playlist_adds_28d"];
   const values = {};
   let hasMetric = false;
