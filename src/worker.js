@@ -2260,7 +2260,7 @@ export default {
         throw new AppError("Método não permitido.", 405);
       }
 
-      const financeEntryMatch = path.match(/^\\/api\\/admin\\/finance\\/([^/]+)$/);
+      const financeEntryMatch = path.match(/^\/api\/admin\/finance\/([^/]+)$/);
       if (financeEntryMatch) {
         if (method === "DELETE") return await deleteFinanceEntry(request, env, decodeURIComponent(financeEntryMatch[1]));
         throw new AppError("Método não permitido.", 405);
