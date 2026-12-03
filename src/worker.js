@@ -640,6 +640,86 @@ async function requireAdmin(request, env) {
   return user;
 }
 
+async function ensureFinanceEntriesTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS finance_entries (
+      id TEXT PRIMARY KEY,
+      artist_id TEXT NOT NULL,
+      entry_type TEXT NOT NULL CHECK(entry_type IN ('receita','despesa')),
+      category TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+      entry_date TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE,
+      FOREIGN KEY (created_by) REFERENCES users(id)
+    )
+  `).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_finance_artist_date ON finance_entries(artist_id, entry_date DESC)").run();
+}
+
+async function listFinanceEntries(request, env) {
+  await requireAdmin(request, env);
+  await ensureFinanceEntriesTable(env);
+  const url = new URL(request.url);
+  const artistId = String(url.searchParams.get("artist_id") || "");
+  if (!artistId) throw new AppError("Selecione um artista para consultar o financeiro.");
+  const artist = await env.DB.prepare("SELECT id, name FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Artista não encontrado.", 404);
+  const result = await env.DB.prepare(`
+    SELECT id, artist_id, entry_type, category, description, amount_cents, entry_date, created_at
+    FROM finance_entries WHERE artist_id = ?
+    ORDER BY entry_date DESC, created_at DESC LIMIT 500
+  `).bind(artistId).all();
+  const totals = await env.DB.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN entry_type = 'receita' THEN amount_cents ELSE 0 END), 0) AS income_cents,
+      COALESCE(SUM(CASE WHEN entry_type = 'despesa' THEN amount_cents ELSE 0 END), 0) AS expense_cents,
+      COUNT(*) AS entry_count
+    FROM finance_entries WHERE artist_id = ?
+  `).bind(artistId).first();
+  return send({ artist, entries: result.results || [], totals });
+}
+
+async function createFinanceEntry(request, env) {
+  checkOrigin(request);
+  const user = await requireAdmin(request, env);
+  await ensureFinanceEntriesTable(env);
+  const body = await readBody(request);
+  const artistId = String(body.artist_id || "");
+  const artist = await env.DB.prepare("SELECT id FROM artists WHERE id = ?").bind(artistId).first();
+  if (!artist) throw new AppError("Selecione um artista válido.");
+  const entryType = String(body.entry_type || "");
+  if (!["receita", "despesa"].includes(entryType)) throw new AppError("Selecione receita ou despesa.");
+  const category = String(body.category || "").trim();
+  const description = String(body.description || "").trim();
+  const entryDate = String(body.entry_date || "").trim();
+  const amount = Number(body.amount);
+  if (!category || category.length > 80) throw new AppError("Informe uma categoria de até 80 caracteres.");
+  if (description.length > 500) throw new AppError("A descrição pode ter até 500 caracteres.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) throw new AppError("Informe uma data válida.");
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) throw new AppError("Informe um valor maior que zero e válido.");
+  const amountCents = Math.round(amount * 100);
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw new AppError("Valor financeiro inválido.");
+  const id = crypto.randomUUID();
+  await env.DB.prepare(`
+    INSERT INTO finance_entries (id, artist_id, entry_type, category, description, amount_cents, entry_date, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(id, artistId, entryType, category, description, amountCents, entryDate, user.id).run();
+  return send({ ok: true, id }, 201);
+}
+
+async function deleteFinanceEntry(request, env, entryId) {
+  checkOrigin(request);
+  await requireAdmin(request, env);
+  await ensureFinanceEntriesTable(env);
+  const existing = await env.DB.prepare("SELECT id FROM finance_entries WHERE id = ?").bind(entryId).first();
+  if (!existing) throw new AppError("Lançamento não encontrado.", 404);
+  await env.DB.prepare("DELETE FROM finance_entries WHERE id = ?").bind(entryId).run();
+  return send({ ok: true });
+}
+
 async function ensureCareerItemsTable(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS career_items (
@@ -2171,6 +2251,18 @@ export default {
         const artistId = decodeURIComponent(adminArtistProfileMatch[1]);
         if (method === "GET") return await getAdminArtistProfile(request, env, artistId);
         if (method === "PUT") return await updateAdminArtistProfile(request, env, artistId);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      if (path === "/api/admin/finance") {
+        if (method === "GET") return await listFinanceEntries(request, env);
+        if (method === "POST") return await createFinanceEntry(request, env);
+        throw new AppError("Método não permitido.", 405);
+      }
+
+      const financeEntryMatch = path.match(/^\\/api\\/admin\\/finance\\/([^/]+)$/);
+      if (financeEntryMatch) {
+        if (method === "DELETE") return await deleteFinanceEntry(request, env, decodeURIComponent(financeEntryMatch[1]));
         throw new AppError("Método não permitido.", 405);
       }
 
