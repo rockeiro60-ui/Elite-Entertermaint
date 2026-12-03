@@ -682,6 +682,38 @@ async function listFinanceEntries(request, env) {
   return send({ artist, entries: result.results || [], totals });
 }
 
+async function getFinanceSummary(request, env) {
+  await requireAdmin(request, env);
+  await ensureFinanceEntriesTable(env);
+  const totals = await env.DB.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN entry_type = 'receita' THEN amount_cents ELSE 0 END), 0) AS income_cents,
+      COALESCE(SUM(CASE WHEN entry_type = 'despesa' THEN amount_cents ELSE 0 END), 0) AS expense_cents,
+      COUNT(*) AS entry_count
+    FROM finance_entries
+  `).first();
+  const artists = await env.DB.prepare(`
+    SELECT a.id AS artist_id, a.name AS artist_name,
+      COALESCE(SUM(CASE WHEN f.entry_type = 'receita' THEN f.amount_cents ELSE 0 END), 0) AS income_cents,
+      COALESCE(SUM(CASE WHEN f.entry_type = 'despesa' THEN f.amount_cents ELSE 0 END), 0) AS expense_cents,
+      COUNT(f.id) AS entry_count
+    FROM artists a
+    LEFT JOIN finance_entries f ON f.artist_id = a.id
+    GROUP BY a.id, a.name
+    ORDER BY a.name COLLATE NOCASE
+  `).all();
+  const monthly = await env.DB.prepare(`
+    SELECT substr(entry_date, 1, 7) AS month,
+      COALESCE(SUM(CASE WHEN entry_type = 'receita' THEN amount_cents ELSE 0 END), 0) AS income_cents,
+      COALESCE(SUM(CASE WHEN entry_type = 'despesa' THEN amount_cents ELSE 0 END), 0) AS expense_cents
+    FROM finance_entries
+    WHERE entry_date >= date('now', 'start of month', '-11 months')
+    GROUP BY substr(entry_date, 1, 7)
+    ORDER BY month ASC
+  `).all();
+  return send({ totals, artists: artists.results || [], monthly: monthly.results || [] });
+}
+
 async function createFinanceEntry(request, env) {
   checkOrigin(request);
   const user = await requireAdmin(request, env);
@@ -2252,6 +2284,11 @@ export default {
         if (method === "GET") return await getAdminArtistProfile(request, env, artistId);
         if (method === "PUT") return await updateAdminArtistProfile(request, env, artistId);
         throw new AppError("Método não permitido.", 405);
+      }
+
+      if (path === "/api/admin/finance/summary") {
+        if (method !== "GET") throw new AppError("Método não permitido.", 405);
+        return await getFinanceSummary(request, env);
       }
 
       if (path === "/api/admin/finance") {
