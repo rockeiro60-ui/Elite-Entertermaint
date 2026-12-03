@@ -580,6 +580,32 @@
         </form>
         <p id="artistProfileStatus" class="muted" role="status" aria-live="polite"></p>
       </section>
+      <section class="panel finance-panel">
+        <div class="section-head">
+          <div><div class="eyebrow orange">CONTROLE FINANCEIRO</div><h3>Financeiro dos artistas</h3></div>
+        </div>
+        <p class="muted">Registre receitas e despesas por artista e acompanhe o saldo acumulado. Esta área é exclusiva da administração. Os lançamentos são registros de controle, não movimentam dinheiro nem realizam pagamentos.</p>
+        <label for="financeArtist">Artista</label>
+        <select id="financeArtist"><option value="">Selecione o artista</option></select>
+        <div id="financeSummary" class="finance-summary">
+          <div><small>Receitas</small><strong>R$ 0,00</strong></div>
+          <div><small>Despesas</small><strong>R$ 0,00</strong></div>
+          <div><small>Saldo</small><strong>R$ 0,00</strong></div>
+        </div>
+        <form id="financeEntryForm" class="admin-form finance-form">
+          <div class="finance-form-grid">
+            <div><label for="financeType">Tipo de lançamento</label><select id="financeType" name="entry_type" required><option value="receita">Receita</option><option value="despesa">Despesa</option></select></div>
+            <div><label for="financeAmount">Valor (R$)</label><input id="financeAmount" name="amount" type="number" min="0.01" max="100000000" step="0.01" required placeholder="0,00"></div>
+            <div><label for="financeCategory">Categoria</label><select id="financeCategory" name="category" required><option value="Streaming">Streaming</option><option value="Shows">Shows</option><option value="Publicidade">Publicidade</option><option value="Produção musical">Produção musical</option><option value="Marketing">Marketing</option><option value="Audiovisual">Audiovisual</option><option value="Distribuição">Distribuição</option><option value="Equipamentos">Equipamentos</option><option value="Outros">Outros</option></select></div>
+            <div><label for="financeDate">Data</label><input id="financeDate" name="entry_date" type="date" required></div>
+          </div>
+          <label for="financeDescription">Descrição / observação</label>
+          <input id="financeDescription" name="description" maxlength="500" placeholder="Ex.: investimento em campanha de lançamento">
+          <button class="primary" id="financeSaveButton" type="submit">Registrar lançamento</button>
+        </form>
+        <p id="financeStatus" class="muted" role="status" aria-live="polite">Selecione um artista para consultar o financeiro.</p>
+        <div id="financeEntries" class="finance-entries"><p class="muted">Nenhum lançamento carregado.</p></div>
+      </section>
       <section class="panel spotify-analytics-panel">
         <h3>Spotify Analytics — Central ELITE</h3>
         <p class="muted">A ELITE centraliza o acompanhamento de todos os artistas. Adicione a conta responsável da gravadora aos times autorizados de cada artista no Spotify for Artists. Depois, no roster da gravadora, selecione o artista e exporte o CSV da linha do tempo em Público. A ELITE organiza os dados e compara períodos automaticamente após a importação.</p>
