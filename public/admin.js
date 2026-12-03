@@ -208,6 +208,7 @@
       const financeSelected = financeArtist.value;
       financeArtist.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</option>').join("");
       if (data.artists.some(a => a.id === financeSelected)) financeArtist.value = financeSelected;
+      loadFinanceSummary();
       const memorySelected = memoryArtist.value;
       memoryArtist.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</option>').join("");
       if (data.artists.some(a => a.id === memorySelected)) memoryArtist.value = memorySelected;
@@ -816,9 +817,37 @@
   const financeForm = document.getElementById("financeEntryForm");
   const financeEntries = document.getElementById("financeEntries");
   const financeSummary = document.getElementById("financeSummary");
+  const financeGlobalSummary = document.getElementById("financeGlobalSummary");
+  const financeArtistTotals = document.getElementById("financeArtistTotals");
+  const financeMonthlyTotals = document.getElementById("financeMonthlyTotals");
+
   const financeStatus = document.getElementById("financeStatus");
   const financeSaveButton = document.getElementById("financeSaveButton");
   const money = cents => (Number(cents || 0) / 100).toLocaleString("pt-BR", {style:"currency",currency:"BRL"});
+  async function loadFinanceSummary() {
+    if (!financeGlobalSummary) return;
+    try {
+      const data = await request("/api/admin/finance/summary");
+      const income = Number(data.totals?.income_cents || 0);
+      const expense = Number(data.totals?.expense_cents || 0);
+      financeGlobalSummary.innerHTML = '<div><small>Receitas totais</small><strong>' + money(income) + '</strong></div><div><small>Despesas totais</small><strong>' + money(expense) + '</strong></div><div><small>Saldo geral</small><strong class="' + (income-expense < 0 ? 'negative' : '') + '">' + money(income-expense) + '</strong></div>';
+      const artists = data.artists || [];
+      financeArtistTotals.innerHTML = artists.length ? artists.map(artist => {
+        const balance = Number(artist.income_cents || 0) - Number(artist.expense_cents || 0);
+        return '<article class="finance-artist-total"><div><strong>' + escapeHtml(artist.artist_name) + '</strong><small>' + Number(artist.entry_count || 0) + ' lançamento(s)</small></div><div><b>' + money(balance) + '</b><small>Receitas ' + money(artist.income_cents) + ' · Despesas ' + money(artist.expense_cents) + '</small></div></article>';
+      }).join("") : '<p class="muted">Nenhum artista cadastrado.</p>';
+      const months = data.monthly || [];
+      financeMonthlyTotals.innerHTML = months.length ? months.map(item => {
+        const parts = item.month.split("-");
+        const label = new Date(Number(parts[0]), Number(parts[1])-1, 1).toLocaleDateString("pt-BR", {month:"short",year:"numeric"});
+        const net = Number(item.income_cents || 0) - Number(item.expense_cents || 0);
+        return '<article class="finance-month-total"><strong>' + escapeHtml(label) + '</strong><span>Entradas ' + money(item.income_cents) + '</span><span>Saídas ' + money(item.expense_cents) + '</span><b class="' + (net < 0 ? 'negative' : '') + '">' + money(net) + '</b></article>';
+      }).join("") : '<p class="muted">Ainda não há movimentações nos últimos 12 meses.</p>';
+    } catch (error) {
+      financeArtistTotals.innerHTML = '<p class="muted">' + escapeHtml(error.message) + '</p>';
+      financeMonthlyTotals.innerHTML = '<p class="muted">Não foi possível carregar o histórico mensal.</p>';
+    }
+  }
   async function loadFinance() {
     if (!financeArtist || !financeArtist.value) {
       financeStatus.textContent = "Selecione um artista para consultar o financeiro.";
