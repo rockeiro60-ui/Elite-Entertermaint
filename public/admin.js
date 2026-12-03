@@ -204,6 +204,10 @@
       const profileSelected = profileSelect.value;
       profileSelect.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</option>').join("");
       if (data.artists.some(a => a.id === profileSelected)) profileSelect.value = profileSelected;
+      const financeArtist = document.getElementById("financeArtist");
+      const financeSelected = financeArtist.value;
+      financeArtist.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</option>').join("");
+      if (data.artists.some(a => a.id === financeSelected)) financeArtist.value = financeSelected;
       const memorySelected = memoryArtist.value;
       memoryArtist.innerHTML = '<option value="">Selecione o artista</option>' + data.artists.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</option>').join("");
       if (data.artists.some(a => a.id === memorySelected)) memoryArtist.value = memorySelected;
@@ -806,5 +810,72 @@
       form.reset(); status.textContent = "Conta criada com sucesso."; await load();
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
+  });
+
+  const financeArtist = document.getElementById("financeArtist");
+  const financeForm = document.getElementById("financeEntryForm");
+  const financeEntries = document.getElementById("financeEntries");
+  const financeSummary = document.getElementById("financeSummary");
+  const financeStatus = document.getElementById("financeStatus");
+  const financeSaveButton = document.getElementById("financeSaveButton");
+  const money = cents => (Number(cents || 0) / 100).toLocaleString("pt-BR", {style:"currency",currency:"BRL"});
+  async function loadFinance() {
+    if (!financeArtist || !financeArtist.value) {
+      financeStatus.textContent = "Selecione um artista para consultar o financeiro.";
+      financeEntries.innerHTML = '<p class="muted">Nenhum lançamento carregado.</p>';
+      financeSummary.innerHTML = '<div><small>Receitas</small><strong>R$ 0,00</strong></div><div><small>Despesas</small><strong>R$ 0,00</strong></div><div><small>Saldo</small><strong>R$ 0,00</strong></div>';
+      return;
+    }
+    financeStatus.textContent = "Carregando lançamentos...";
+    try {
+      const data = await request("/api/admin/finance?artist_id=" + encodeURIComponent(financeArtist.value));
+      const income = Number(data.totals?.income_cents || 0);
+      const expense = Number(data.totals?.expense_cents || 0);
+      financeSummary.innerHTML = '<div><small>Receitas</small><strong>' + money(income) + '</strong></div><div><small>Despesas</small><strong>' + money(expense) + '</strong></div><div><small>Saldo acumulado</small><strong class="' + (income-expense < 0 ? 'negative' : '') + '">' + money(income-expense) + '</strong></div>';
+      if (!data.entries?.length) {
+        financeEntries.innerHTML = '<p class="muted">Nenhum lançamento registrado para este artista.</p>';
+      } else {
+        financeEntries.innerHTML = data.entries.map(entry => '<article class="finance-entry" data-finance-id="' + escapeHtml(entry.id) + '"><div class="finance-entry-main"><strong>' + escapeHtml(entry.category) + '</strong><small>' + escapeHtml(entry.entry_date.split("-").reverse().join("/")) + (entry.description ? ' · ' + escapeHtml(entry.description) : '') + '</small></div><strong class="finance-amount ' + (entry.entry_type === "receita" ? "income" : "expense") + '">' + (entry.entry_type === "receita" ? "+" : "−") + money(entry.amount_cents) + '</strong><button type="button" data-finance-delete aria-label="Excluir lançamento">Excluir</button></article>').join("");
+      }
+      financeStatus.textContent = data.entries.length + " lançamento(s) de " + data.artist.name + ". Acesso restrito à administração.";
+    } catch (error) {
+      financeStatus.textContent = error.message;
+      financeEntries.innerHTML = '<p class="muted">Não foi possível carregar os lançamentos.</p>';
+    }
+  }
+  financeArtist?.addEventListener("change", loadFinance);
+  if (financeForm) {
+    const dateField = financeForm.elements.entry_date;
+    if (dateField && !dateField.value) dateField.value = new Date().toLocaleDateString("en-CA");
+    financeForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!financeArtist.value) { financeStatus.textContent = "Selecione um artista antes de registrar."; return; }
+      const payload = Object.fromEntries(new FormData(financeForm).entries());
+      payload.artist_id = financeArtist.value;
+      financeSaveButton.disabled = true;
+      financeStatus.textContent = "Registrando lançamento...";
+      try {
+        await request("/api/admin/finance", {method:"POST",body:JSON.stringify(payload)});
+        const keepType = financeForm.elements.entry_type.value;
+        financeForm.reset();
+        financeForm.elements.entry_type.value = keepType;
+        financeForm.elements.entry_date.value = new Date().toLocaleDateString("en-CA");
+        financeStatus.textContent = "Lançamento registrado.";
+        await loadFinance();
+      } catch (error) { financeStatus.textContent = error.message; }
+      finally { financeSaveButton.disabled = false; }
+    });
+  }
+  financeEntries?.addEventListener("click", async event => {
+    const button = event.target.closest("[data-finance-delete]");
+    if (!button) return;
+    const entry = button.closest("[data-finance-id]");
+    if (!confirm("Excluir este lançamento financeiro?")) return;
+    button.disabled = true;
+    try {
+      await request("/api/admin/finance/" + encodeURIComponent(entry.dataset.financeId), {method:"DELETE"});
+      await loadFinance();
+      financeStatus.textContent = "Lançamento excluído.";
+    } catch (error) { financeStatus.textContent = error.message; button.disabled = false; }
   });
 })();
